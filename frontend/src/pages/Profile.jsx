@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { directions, basicSkills } from "../data";
-import { Link, TypeTag } from "../components/UI";
+import { Link, TypeTag, LevelSelect } from "../components/UI";
 import RegionPicker from "../RegionPicker";
 import AccountSettings from "../AccountSettings";
 
@@ -8,6 +8,7 @@ export default function Profile({ profile, update, onDelete }) {
   const [draft, setDraft] = useState(structuredClone(profile)),
     [message, setMessage] = useState("");
   const skills = directions[draft.direction].skills;
+  useEffect(() => { setDraft(structuredClone(profile)); }, [profile.version]);
   function toggle(skill) {
     setDraft({
       ...draft,
@@ -17,10 +18,11 @@ export default function Profile({ profile, update, onDelete }) {
     });
     setMessage("");
   }
-  function save(event) {
+  async function save(event) {
     event.preventDefault();
-    update({ ...draft, email: profile.email });
-    setMessage("Параметры сохранены. План обновлён с учётом ваших изменений.");
+    setMessage("");
+    if (await update({ ...draft, email: profile.email }))
+      setMessage("Параметры сохранены на сервере. План обновлён с учётом ваших изменений.");
   }
   return (
     <section className="container page">
@@ -28,23 +30,32 @@ export default function Profile({ profile, update, onDelete }) {
       <div className="profile-layout">
         <form className="panel profile-form" onSubmit={save}>
           <h2>Цель, география и навыки</h2>
-          <label>
-            Направление
-            <select
-              aria-label="Направление"
-              value={draft.direction}
-              onChange={(event) => {
-                setDraft({ ...draft, direction: event.target.value });
+          <div className="profile-scope">
+            <label>
+              Направление
+              <select
+                aria-label="Направление"
+                value={draft.direction}
+                onChange={(event) => {
+                  setDraft({ ...draft, direction: event.target.value });
+                  setMessage("");
+                }}
+              >
+                {Object.entries(directions).map(([key, value]) => (
+                  <option value={key} key={key}>
+                    {value.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <LevelSelect
+              value={draft.level || "all"}
+              onChange={(level) => {
+                setDraft({ ...draft, level });
                 setMessage("");
               }}
-            >
-              {Object.entries(directions).map(([key, value]) => (
-                <option value={key} key={key}>
-                  {value.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
           <RegionPicker
             selected={draft.regions}
             onChange={(regions) => {

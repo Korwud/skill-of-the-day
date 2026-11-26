@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using SkillDay.ServiceDefaults;
 
 if (args.Contains("--healthcheck"))
 {
@@ -44,6 +45,7 @@ if (checkSmtp)
     }
     return;
 }
+builder.AddServiceTelemetry("auth-service");
 builder.Services.AddSingleton(smtp);
 var options = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new();
 if (!Uri.TryCreate(options.PublicOrigin, UriKind.Absolute, out var origin) || origin.Scheme is not ("http" or "https") || origin.AbsolutePath != "/" || !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment) || !string.IsNullOrEmpty(origin.UserInfo))
@@ -67,7 +69,7 @@ builder.Services.AddIdentityCore<AppUser>(o =>
     o.Password.RequireLowercase = false;
     o.Password.RequireUppercase = false;
     o.Password.RequireNonAlphanumeric = false;
-    o.SignIn.RequireConfirmedEmail = true;
+    o.SignIn.RequireConfirmedEmail = options.RequireConfirmedEmail;
     o.Lockout.MaxFailedAccessAttempts = 5;
     o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AuthDbContext>().AddSignInManager().AddDefaultTokenProviders();
@@ -106,6 +108,17 @@ builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<MailOutbox>();
 builder.Services.AddHostedService<MailWorker>();
 builder.Services.AddHostedService<RetentionWorker>();
+builder.Services.AddHostedService<ProfileCleanupWorker>();
+builder.Services.AddHttpClient("profile-cleanup", client =>
+{
+    if (builder.Configuration["ProfileCleanup:Address"] is { Length: > 0 } address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var cleanupUri) || cleanupUri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(cleanupUri.UserInfo))
+            throw new InvalidOperationException("ProfileCleanup:Address must be an HTTP(S) URL without credentials.");
+        client.BaseAddress = cleanupUri;
+    }
+    client.Timeout = TimeSpan.FromSeconds(4);
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddRateLimiter(o =>
@@ -122,6 +135,7 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+app.UseServiceRequestLogging();
 app.UseExceptionHandler();
 app.Use(async (http, next) =>
 {

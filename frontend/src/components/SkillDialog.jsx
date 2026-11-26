@@ -1,9 +1,7 @@
 import React from "react";
 import { Modal, TypeTag } from "./UI";
 import {
-  coverage,
   percent,
-  skillCategory,
   safeExternalUrl,
   vacancyText,
 } from "../data";
@@ -15,18 +13,18 @@ export default function SkillDialog({
   toggle,
   close,
 }) {
-  const { skill, step } = selection;
-  const context = [...new Set([...profile.skills, ...(step?.before || [])])];
-  const before = coverage(jobs, context),
-    after = coverage(jobs, [...context, skill]);
-  const basis = jobs.filter((job) => job.required.includes(skill));
+  const { skill, step, metric } = selection;
+  const { before, after } = metric;
+  const ids = new Set(metric.basisIds);
+  const basis = jobs.filter(job => ids.has(job.id));
   return (
     <Modal title="Навык в вашем плане" close={close} className="skill-dialog">
       <h3 className="selected-skill-name">{skill}</h3>
       <div className="skill-classification">
-        <TypeTag type={skillCategory(jobs, skill)} />
+        <TypeTag type={metric.category} />
         <span>
-          Вакансий с требованием {skill}: {basis.length}
+          Вклад навыка: +{basis.length}{" "}
+          {vacancyText(basis.length).split(" ").slice(1).join(" ")}
         </span>
       </div>
       <section className="coverage-comparison" aria-label="Охват до и после">
@@ -39,7 +37,7 @@ export default function SkillDialog({
       </section>
       <p className="context-note">
         {step
-          ? `Прогноз шага ${step.index + 1}: основы и предыдущие шаги учитываются.`
+          ? `Прогноз шага ${step.index + 1}: основы, предыдущие шаги${step.skills.length > 1 ? " и остальные навыки этого совместного шага" : ""} учитываются.`
           : "Прогноз относительно ваших текущих изученных навыков."}
       </p>
       <label className="checkbox-row">
@@ -65,7 +63,7 @@ export default function SkillDialog({
                       Открыть ↗
                     </a>
                   ) : (
-                    <span className="small muted">{job.id} · демо</span>
+                    <span className="small muted">{job.id}{selection.source === "demo" ? " · демо" : " · ссылка недоступна"}</span>
                   )}
                 </div>
                 <p className="small">Обязательные навыки вакансии</p>
@@ -97,12 +95,14 @@ export default function SkillDialog({
             );
           })}
           {!basis.length && (
-            <p>В выбранном срезе вакансий с этим требованием нет.</p>
+            <p>
+              Этот навык отдельно пока не открывает новых вакансий. Для части
+              вакансий нужно изучить несколько связанных навыков.
+            </p>
           )}
         </div>
         <p className="small muted">
-          {vacancyText(basis.length)}. В демонстрационных данных внешних ссылок
-          нет.
+          {vacancyText(basis.length)}.{selection.source === "demo" ? " В демонстрационных данных внешних ссылок нет." : ""}
         </p>
       </section>
     </Modal>

@@ -1,0 +1,26 @@
+# .NET images share ServiceDefaults; keep credentials and build output out.
+**
+!global.json
+!api-gateway/
+!api-gateway/src/
+!api-gateway/src/**
+!auth-service/
+!auth-service/src/
+!auth-service/src/**
+!backend/
+!backend/Directory.Packages.props
+!backend/Services/
+!backend/Services/ProfileService/
+!backend/Services/ProfileService/**
+!backend/Services/SkillService/
+!backend/Services/SkillService/**
+!backend/Services/RecommendationService/
+!backend/Services/RecommendationService/**
+!observability/
+!observability/ServiceDefaults/
+!observability/ServiceDefaults/**
+**/bin
+**/obj
+**/.env
+**/.env.*
+**/appsettings.Development.json
