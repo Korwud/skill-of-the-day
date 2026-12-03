@@ -7,12 +7,14 @@ import {
   getScope,
   PUBLIC_SKILL_COUNT,
   SNAPSHOT_DATE,
-  UPDATE_INTERVAL_DAYS,
   vacancyText,
   requirementTypes,
   countLabel,
 } from "../data";
-import { Link, RouteExample, TypeTag, LevelSelect } from "../components/UI";
+import { Link, RouteExample, TypeTag, LevelSelect, RequirementLegend } from "../components/UI";
+
+import Term from "../components/Term";
+import SkillTrends from "../components/SkillTrends";
 
 function MarketCards({ level = "all" }) {
   return (
@@ -26,7 +28,7 @@ function MarketCards({ level = "all" }) {
         return (
           <article className="panel market-card" key={key}>
             <h3>{direction.name}</h3>
-            <p>Вакансий в срезе: {jobs.length}</p>
+            <p><Term name="vacancies" />: {jobs.length}</p>
             <div className="market-card-heading small">
               <span>Навык / тип требования</span>
               <span>Вакансий с навыком</span>
@@ -63,8 +65,8 @@ export function Landing() {
               Больше возможностей.
             </h1>
             <p>
-              Отметьте знакомые навыки — узнайте, что изучать дальше и какие
-              вакансии это откроет.
+              Сравните требования вакансий со своими навыками и составьте
+              персональный план изучения.
             </p>
             <div className="actions">
               <Link to="plan" className="button inverse">
@@ -91,7 +93,7 @@ export function Landing() {
           [
             "02",
             "Показываем прирост охвата",
-            "У каждого шага — вклад навыка и число новых подходящих вакансий.",
+            "Показываем, как шаг влияет на охват. Отдельный навык может не открыть новых вакансий.",
           ],
           [
             "03",
@@ -101,7 +103,7 @@ export function Landing() {
         ].map(([number, title, description]) => (
           <article className="feature-card" key={number}>
             <span className="feature-number">{number}</span>
-            <h2>{title}</h2>
+            <h2>{number === "02" ? <Term name="gain">{title}</Term> : title}</h2>
             <p>{description}</p>
           </article>
         ))}
@@ -114,13 +116,13 @@ export function Landing() {
           </Link>
         </div>
         <div className="public-scope">
-          <p className="slice-date">Дата среза · {SNAPSHOT_DATE}</p>
+          <p className="slice-date"><Term name="updated" /> · {SNAPSHOT_DATE}</p>
           <LevelSelect value={level} onChange={setLevel} />
         </div>
         <MarketCards level={level} />
       </section>
       <section className="container cta">
-        <h2>Один новый навык — больше подходящих вакансий.</h2>
+        <h2>Ваш план развития — на основе требований вакансий.</h2>
         <Link to="plan" className="button inverse">
           Открыть мой roadmap
         </Link>
@@ -145,16 +147,12 @@ export function Market() {
     type,
     query,
   ).slice(0, PUBLIC_SKILL_COUNT);
-  const chart = ["SQL", "REST API"].map((skill) => ({
-    skill,
-    count: jobs.filter((job) => job.required.includes(skill)).length,
-  }));
   return (
     <section className="container page">
       <h1>Какие навыки нужны работодателям</h1>
       <div className="market-summary">
-        <p className="slice-date">Дата среза · {SNAPSHOT_DATE}</p>
-        <p>Вакансий в срезе: {jobs.length}</p>
+        <p className="slice-date"><Term name="updated" /> · {SNAPSHOT_DATE}</p>
+        <p><Term name="vacancies" />: {jobs.length}</p>
       </div>
       <div className="market-filters">
         <label>
@@ -186,7 +184,7 @@ export function Market() {
         </label>
         <LevelSelect value={level} onChange={setLevel} />
         <label>
-          Тип требования
+          <span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
           <select
             aria-label="Тип требования"
             value={type}
@@ -201,7 +199,7 @@ export function Market() {
           </select>
         </label>
       </div>
-      <RequirementLegendLocal />
+      <RequirementLegend />
       <section className="panel ranking">
         <h2>Рейтинг навыков выбранного среза</h2>
         <input
@@ -217,7 +215,7 @@ export function Market() {
               <strong>{item.skill}</strong>
               <TypeTag type={item.category} />
               <span>
-                {countLabel(item.category)}: {item.count}
+                <Term name={item.category === "mentioned" ? "mention" : "requirement"}>{countLabel(item.category)}</Term>: {item.count}
               </span>
               <span className="small">+{item.delta} к срезу 15.10</span>
               <Link to="plan" className="text-link">
@@ -229,49 +227,12 @@ export function Market() {
             <p className="empty-message">
               {jobs.length
                 ? "Навык не найден. Измените поиск или тип требования."
-                : "Вакансий в срезе нет. Измените регион."}
+                : "Вакансий нет. Измените регион."}
             </p>
           )}
         </div>
       </section>
-      <section className="panel trends">
-        <h2>Тренды навыков по срезам</h2>
-        <div className="trend-layout">
-          <p>✓ SQL &nbsp; ✓ REST API</p>
-          <div className="trend-chart">
-            <h3>SQL и REST API · вакансий с требованием</h3>
-            <p className="small">SQL — синий · REST API — тёмный</p>
-            <div className="chart-groups">
-              {["10.10", "15.10", "20.10"].map((date, index) => (
-                <div className="chart-group" key={date}>
-                  <div className="chart-bars">
-                    {chart.map(({ skill, count }, series) => {
-                      const value = Math.max(0, count - (2 - index) * 3);
-                      return (
-                        <div
-                          key={skill}
-                          className={`chart-bar series-${series}`}
-                          style={{
-                            height: `${Math.max(8, (value / Math.max(1, jobs.length)) * 112)}px`,
-                          }}
-                          aria-label={`${skill}, ${date}: ${value}`}
-                        >
-                          <span>{value}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <span className="small">{date}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <p className="small muted">
-          Демонстрационные срезы. Обновление данных — каждые{" "}
-          {UPDATE_INTERVAL_DAYS} дней.
-        </p>
-      </section>
+      <SkillTrends jobs={jobs} />
       <div className="notice">
         Рейтинг показывает требования вакансий. Персональный порядок изучения
         зависит от ваших навыков.
@@ -280,18 +241,6 @@ export function Market() {
         <Link to="plan" className="button">
           Перейти к персональному roadmap
         </Link>
-      </div>
-    </section>
-  );
-}
-function RequirementLegendLocal() {
-  return (
-    <section className="panel requirement-legend">
-      <h2>Классификация требований вакансии</h2>
-      <div className="legend-tags">
-        {Object.keys(requirementTypes).map((type) => (
-          <TypeTag type={type} key={type} />
-        ))}
       </div>
     </section>
   );
@@ -403,14 +352,12 @@ export function Auth({ mode }) {
                 )}
                 <article>
                   <strong>{skill}</strong>
-                  <span className="small">
-                    {i < 2 ? "Базовый навык" : "Следующий шаг"}
-                  </span>
+                  <span className="small">Шаг {i + 1}</span>
                 </article>
               </React.Fragment>
             ))}
           </div>
-          <p className="small">Демо: охват 20% → 35% → 60% → 80%</p>
+          <p className="small">Демо: <Term name="coverage">охват</Term> 20% → 35% → 60% → 80%</p>
         </section>
       </div>
       <section className="panel auth-card">

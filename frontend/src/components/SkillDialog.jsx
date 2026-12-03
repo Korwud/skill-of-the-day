@@ -1,3 +1,4 @@
+import Term from "./Term";
 import React from "react";
 import { Modal, TypeTag } from "./UI";
 import {
@@ -23,12 +24,12 @@ export default function SkillDialog({
       <div className="skill-classification">
         <TypeTag type={metric.category} />
         <span>
-          Вклад навыка: +{basis.length}{" "}
+          <Term name="contribution" />: +{basis.length}{" "}
           {vacancyText(basis.length).split(" ").slice(1).join(" ")}
         </span>
       </div>
       <section className="coverage-comparison" aria-label="Охват до и после">
-        <h3>Охват до → после</h3>
+        <h3><Term name="coverage" /> до → после</h3>
         <p>
           {before} из {jobs.length} ({percent(before, jobs.length)}){" "}
           <span aria-hidden="true">→</span> {after} из {jobs.length} (
@@ -48,7 +49,7 @@ export default function SkillDialog({
         />
         Отметить навык изученным
       </label>
-      <h3>Вакансии-основания · {basis.length}</h3>
+      <h3><Term name="basis" /> · {basis.length}</h3>
       <section className="vacancy-examples panel">
         <h4>Примеры вакансий</h4>
         <div className="vacancy-scroll">
