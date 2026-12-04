@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const project = fileURLToPath(new URL("../src/ApiGateway/", import.meta.url));
 let backend, gateway, base, port, logs = "", lastRequest;
+const healthBackends = [], healthModes = {}, healthRequests = [];
 
 async function listen(server, selectedPort = 0) {
   await new Promise((resolve, reject) => {
@@ -25,6 +26,7 @@ before(async () => {
     for await (const chunk of request) body += chunk;
     lastRequest = { method: request.method, url: request.url, headers: request.headers, body };
     if (request.url === "/health/ready") {
+      healthRequests.push({ name: "auth", headers: request.headers });
       response.writeHead(200, { "Content-Type": "application/json" });
       return response.end('{"status":"ready"}');
     }
@@ -45,6 +47,19 @@ before(async () => {
     response.end(request.method === "DELETE" ? undefined : JSON.stringify(lastRequest));
   });
   port = await listen(backend);
+  const addresses = {};
+  for (const name of ["profile", "skills", "recommendations"]) {
+    const server = createServer((request, response) => {
+      if (request.url !== "/health/ready") return backend.listeners("request")[0](request, response);
+      healthRequests.push({ name, headers: request.headers });
+      const mode = healthModes[name] || 200;
+      if (mode === "slow") return;
+      response.writeHead(mode, { "Content-Type": "application/json", ...(mode === 302 ? { Location: "/redirected-health" } : {}) });
+      response.end('{"status":"ready","internal":"PRIVATE_HEALTH_RESPONSE"}');
+    });
+    healthBackends.push(server);
+    addresses[name] = `http://127.0.0.1:${await listen(server)}/`;
+  }
   const reservation = createServer();
   const gatewayPort = await listen(reservation);
   await close(reservation);
@@ -55,8 +70,9 @@ before(async () => {
       ...process.env,
       ASPNETCORE_ENVIRONMENT: "Development",
       ReverseProxy__Clusters__auth__Destinations__primary__Address: `http://127.0.0.1:${port}/`,
-      ReverseProxy__Clusters__profile__Destinations__primary__Address: `http://127.0.0.1:${port}/`,
-      ReverseProxy__Clusters__skills__Destinations__primary__Address: `http://127.0.0.1:${port}/`,
+      ReverseProxy__Clusters__profile__Destinations__primary__Address: addresses.profile,
+      ReverseProxy__Clusters__skills__Destinations__primary__Address: addresses.skills,
+      ReverseProxy__Clusters__recommendations__Destinations__primary__Address: addresses.recommendations,
       ReverseProxy__Clusters__auth__HttpRequest__ActivityTimeout: "00:00:01",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -83,6 +99,7 @@ after(async () => {
     clearTimeout(timer);
   }
   if (backend?.listening) await close(backend);
+  for (const server of healthBackends) if (server.listening) await close(server);
 });
 
 test("Gateway preserves the method, query, JSON body, Bearer, cookie and Origin while removing /api once", async () => {
@@ -170,6 +187,65 @@ test("An unresponsive service returns JSON 504 instead of an HTML error page", a
   assert.equal(response.status, 504);
   assert.match(response.headers.get("content-type"), /application\/problem\+json/);
   assert.equal((await response.json()).requestId, response.headers.get("x-request-id"));
+});
+
+test("Health report checks all four services without forwarding credentials or exposing origins and bodies", async () => {
+  healthRequests.length = 0;
+  const response = await fetch(base + "/api/health/services", {
+    headers: { Authorization: "Bearer health-visitor-secret", Cookie: "private=health-cookie" },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.match(response.headers.get("x-request-id"), /^[a-f0-9]{32}$/);
+  const body = await response.text(), report = JSON.parse(body);
+  assert.equal(report.status, "ready");
+  assert.ok(Number.isFinite(Date.parse(report.checkedAt)));
+  assert.deepEqual(report.services.map(service => service.name), ["auth", "profile", "skills", "recommendations"]);
+  for (const service of report.services) {
+    assert.equal(service.status, "ready"); assert.equal(service.statusCode, 200);
+    assert.ok(service.durationMs >= 0);
+  }
+  assert.equal(healthRequests.length, 4);
+  for (const { headers } of healthRequests) {
+    assert.equal(headers.authorization, undefined); assert.equal(headers.cookie, undefined);
+  }
+  for (const secret of ["127.0.0.1", "PRIVATE_HEALTH_RESPONSE", "health-visitor-secret", "health-cookie"])
+    assert.ok(!body.includes(secret));
+});
+
+test("Failure of any non-Auth service fails readiness; liveness stays independent and recovery is detected", async () => {
+  for (const name of ["profile", "skills", "recommendations"]) {
+    try {
+      healthModes[name] = 503;
+      assert.equal((await fetch(base + "/api/health/ready")).status, 503);
+      assert.equal((await fetch(base + "/health/ready")).status, 503);
+      assert.equal((await fetch(base + "/api/health/live")).status, 200);
+      const response = await fetch(base + "/api/health/services");
+      assert.equal(response.status, 503);
+      const report = await response.json();
+      assert.equal(report.status, "unavailable");
+      assert.deepEqual(report.services.filter(service => service.status !== "ready").map(service => service.name), [name]);
+    } finally { delete healthModes[name]; }
+    assert.equal((await fetch(base + "/api/health/ready")).status, 200);
+  }
+});
+
+test("Readiness does not follow redirects and parallel stalled probes finish within one timeout", async () => {
+  try {
+    healthModes.profile = 302;
+    const redirected = await fetch(base + "/api/health/services");
+    assert.equal(redirected.status, 503);
+    assert.equal((await redirected.json()).services.find(service => service.name === "profile").statusCode, 302);
+    for (const name of ["profile", "skills", "recommendations"]) healthModes[name] = "slow";
+    const started = Date.now();
+    const stalled = await fetch(base + "/api/health/services");
+    assert.equal(stalled.status, 503);
+    assert.ok(Date.now() - started < 6500, "Probes must run in parallel, not take three sequential timeouts");
+    const report = await stalled.json();
+    for (const service of report.services.filter(service => service.name !== "auth")) {
+      assert.equal(service.status, "unavailable"); assert.equal(service.statusCode, null);
+    }
+  } finally { for (const name of ["profile", "skills", "recommendations"]) delete healthModes[name]; }
 });
 
 test("Backend failure gives JSON 502, failed readiness and an independent live endpoint", async () => {

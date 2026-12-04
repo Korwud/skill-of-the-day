@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { requirementTypes, levels } from "../data";
+import Term from "./Term";
 
 export function LevelSelect({ value = "all", onChange, disabled = false }) {
   return (
@@ -27,7 +28,7 @@ export const Link = ({ to, children, className = "", ...props }) => (
   </a>
 );
 export const TypeTag = ({ type = "required" }) => (
-  <span className={`tag tag-${type}`}>{requirementTypes[type]}</span>
+  <span className={`tag tag-${type}`}><Term name={type}>{requirementTypes[type]}</Term></span>
 );
 export function RequirementLegend() {
   return (
@@ -35,7 +36,7 @@ export function RequirementLegend() {
       className="panel requirement-legend"
       aria-label="Классификация требований вакансии"
     >
-      <h2>Классификация требований вакансии</h2>
+      <h2><Term name="classification" /></h2>
       <div className="legend-tags">
         {Object.keys(requirementTypes).map((type) => (
           <TypeTag key={type} type={type} />
@@ -99,23 +100,18 @@ export function RouteExample() {
       aria-label="Пример графического roadmap"
     >
       <h2>От основ — к возможностям</h2>
-      {[
-        ["SQL", "35%"],
-        ["REST API", "60%"],
-        ["Git", "80%"],
-      ].map(([skill, value], index) => (
-        <React.Fragment key={skill}>
-          {index > 0 && (
-            <div className="flow-arrow" aria-hidden="true">
-              ↓
+      <ol className="example-route" aria-label="Последовательность изучения">
+        {[["SQL", "35%"], ["REST API", "60%"], ["Git", "80%"]].map(([skill, value], index) => (
+          <li key={skill}>
+            <div className="example-node">
+              <span className="example-step">Шаг {index + 1}</span>
+              <strong>{skill}</strong>
+              <span className="example-coverage"><Term name="coverage" /> {value}</span>
             </div>
-          )}
-          <div className="example-node">
-            <strong>{skill}</strong>
-            <span>Охват {value}</span>
-          </div>
-        </React.Fragment>
-      ))}
+            {index < 2 && <div className="flow-arrow" aria-hidden="true">↓</div>}
+          </li>
+        ))}
+      </ol>
       <p className="small">
         Пример: SQL → REST API → Git. Все показатели демонстрационные.
       </p>

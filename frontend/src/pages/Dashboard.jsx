@@ -1,3 +1,5 @@
+import LearningProgress from "../components/LearningProgress";
+import Term, { TermHelp } from "../components/Term";
 import React, { useEffect, useRef, useState } from "react";
 import {
   directions,
@@ -52,7 +54,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
   return (
     <section className="container page dashboard">
       <div className="page-heading">
-        <h1>Ваш roadmap</h1>
+        <h1 aria-label="Ваш roadmap"><Term name="roadmap">Ваш roadmap</Term></h1>
         <Link to="profile" className="button secondary">
           Настроить профиль
         </Link>
@@ -61,7 +63,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
         <p className="scope-line">
           {directions[profile.direction].name} ·{" "}
           {profile.regions.join(" + ") || "Вся Россия"}
-          <span>Дата среза: {new Date(result.snapshotDate).toLocaleDateString("ru-RU", { timeZone: "UTC" })}</span>
+          <span><Term name="updated" />: {new Date(result.snapshotDate).toLocaleDateString("ru-RU", { timeZone: "UTC" })}</span>
         </p>
         <LevelSelect
           value={profile.level || "all"}
@@ -70,7 +72,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
         />
       </div>
       <section className="notice trends-notice">
-        <strong>Обновление трендов навыков</strong>
+        <strong><Term name="trends" /></strong>
         <p>
           {result.source === "demo" ? "Рекомендации рассчитаны по демонстрационному срезу вакансий. " : "Рекомендации рассчитаны по срезу вакансий. "}
           Интервал обновления срезов — {result.updateIntervalDays} дней.
@@ -81,12 +83,12 @@ export default function Dashboard({ profile, update, result, processing, blocked
         <div className="metrics">
           <section className="metric metric-primary">
             <h2>
-              Охват · {covered} из {jobs.length}
+              <Term name="coverage" /> · {covered} из {jobs.length}
             </h2>
             <p>{percent(covered, jobs.length)} · обязательные навыки изучены</p>
           </section>
           <section className="metric metric-dark">
-            <h2>Минимальный дефицит</h2>
+            <h2><Term name="minimum" /></h2>
             <p>
               {!jobs.length
                 ? "Нет данных"
@@ -97,12 +99,13 @@ export default function Dashboard({ profile, update, result, processing, blocked
           </section>
           <section className="metric">
             <h2>
-              Базовые навыки · {bases.length - remaining.length} из{" "}
-              {bases.length}
+              <Term name="basic" />
             </h2>
+            <LearningProgress learned={bases.length - remaining.length} total={bases.length} />
           </section>
         </div>
       )}
+      {noSkills && <div className="panel"><LearningProgress learned={0} total={bases.length} /></div>}
       <RequirementLegend />
       {(!noSkills || !result.scopeCount) && (
         <LayerPanel
@@ -174,7 +177,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
           {!jobs.length ? (
             <>
               <div className="notice">
-                <h2>Вакансий в срезе нет</h2>
+                <h2>Вакансий нет</h2>
                 <p>
                   Персональные рекомендации появятся после изменения параметров
                   среза.
@@ -200,7 +203,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
               </p>
               <div className="plan-layout">
                 <section className="panel zero-basics">
-                  <h2>Неизученные базовые навыки</h2>
+                  <h2><Term name="basic">Неизученные базовые навыки</Term></h2>
                   {remaining.map((skill) => (
                     <div className="zero-skill" key={skill}>
                       <label className="checkbox-row">
@@ -247,8 +250,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
                     подсказке.
                   </p>
                   <p className="small">
-                    Вклад навыка равен числу вакансий-оснований. Процентный
-                    пункт — разница между процентами охвата.
+                    <Term name="contribution" /> равен числу <Term name="basis">вакансий-оснований</Term>. <Term name="point" /> — разница между процентами <Term name="coverage">охвата</Term>.
                   </p>
                   <p className="small">
                     Расчёт по {vacancyText(jobs.length)}
@@ -333,7 +335,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
 function Basics({ remaining, profile, jobs, metrics, toggle, open }) {
   return (
     <section className="basics">
-      <h3>Базовые навыки · пока не изучены</h3>
+      <h3><Term name="basic" /> · пока не изучены</h3>
       {remaining.length ? (
         <div className="basic-grid">
           {remaining.map((skill) => (
@@ -349,17 +351,17 @@ function Basics({ remaining, profile, jobs, metrics, toggle, open }) {
               <div className="node-tags">
                 <TypeTag type={metrics.find(item => item.skill === skill)?.category} />
                 <span className="small">
-                  Вклад навыка: +{metrics.find(item => item.skill === skill)?.gain || 0}
+                  <Term name="contribution" />: +{metrics.find(item => item.skill === skill)?.gain || 0}
                 </span>
               </div>
-              <button className="text-link" onClick={() => open(skill)}>
+              <span className="term-action"><button className="text-link" onClick={() => open(skill)}>
                 Вакансии-основания
-              </button>
+              </button><TermHelp name="basis" /></span>
             </article>
           ))}
         </div>
       ) : (
-        <p className="small">Все базовые навыки изучены ✓</p>
+        <p className="small">Все <Term name="basic">базовые навыки</Term> изучены ✓</p>
       )}
     </section>
   );
@@ -369,14 +371,14 @@ function PlanTable({ steps, profile, jobs, toggle, open }) {
     <section className="panel table-plan">
       <h2>Табличный список рекомендаций</h2>
       <div className="plan-table">
-        <div className="plan-table-head" aria-hidden="true">
+        <div className="plan-table-head">
           <span>Порядок</span>
           <span>Навык</span>
-          <span>Тип требования</span>
-          <span>Вклад навыка</span>
-          <span>Прирост охвата, п.п.</span>
+          <span><Term name="classification">Тип требования</Term></span>
+          <span><Term name="contribution" /></span>
+          <span><Term name="gain" />, <Term name="point">п.п.</Term></span>
           <span>Изучен</span>
-          <span>Основания</span>
+          <span><Term name="basis">Основания</Term></span>
         </div>
         {steps.map((step) => (
           <article className="plan-table-row" key={step.index}>
@@ -397,8 +399,8 @@ function PlanTable({ steps, profile, jobs, toggle, open }) {
                 <TypeTag key={skill} type={step.metrics.find(item => item.skill === skill)?.category} />
               ))}
             </div>
-            <div>{step.metrics.map(item => <p key={item.skill}><span className="mobile-field">Вклад навыка: </span>+{item.gain}</p>)}</div>
-            <div>{step.metrics.map(item => <p key={item.skill}><span className="mobile-field">Прирост охвата: </span>+{formatNumber(item.points)} п.п.</p>)}</div>
+            <div>{step.metrics.map(item => <p key={item.skill}><span className="mobile-field"><Term name="contribution" />: </span>+{item.gain}</p>)}</div>
+            <div>{step.metrics.map(item => <p key={item.skill}><span className="mobile-field"><Term name="gain" />: </span>+{formatNumber(item.points)} <Term name="point">п.п.</Term></p>)}</div>
             <div>
               {step.skills.map((skill) => (
                 <label className="checkbox-only" key={skill}>
@@ -441,16 +443,16 @@ function LayerPanel({ total, values, selected, choose, processing }) {
       className="panel layers plan-layer-filter"
       aria-label="Слои дефицита"
     >
-      <h2>Слои дефицита</h2>
+      <h2><Term name="layers" /></h2>
       <p className="small">
-        Слой — число недостающих обязательных навыков. Например, слой 2: для
+        <Term name="layer" /> — число недостающих обязательных навыков. Например, слой 2: для
         каждой вакансии не хватает двух навыков.
       </p>
       {!values.length ? (
         <>
           <p className="empty-layer">Слоёв нет</p>
           <p className="small">
-            Вакансий в срезе нет. Измените параметры среза.
+            Вакансий нет. Измените параметры среза.
           </p>
         </>
       ) : (

@@ -1,8 +1,8 @@
 # API Gateway — Навык дня
 
 Отдельный ASP.NET Core 10 + YARP 2.3 сервис. Все браузерные `/api/*` идут
-через Gateway. Подключены Auth Service и ProfileService; другие API добавляются
-после согласования их контрактов. Своей БД и копий обработчиков регистрации нет.
+через Gateway. Подключены Auth Service, ProfileService, SkillService и
+RecommendationService. Своей БД и копий обработчиков регистрации нет.
 
 ## Запуск
 
@@ -56,7 +56,8 @@ Nginx передаёт `/api` без изменений. Только Gateway у
 | GET | `/api/auth/.well-known/jwks.json` | Публичные ключи JWT |
 | GET | `/api/auth/openapi/v1.json` | Контракт Auth API, Development |
 | GET | `/api/health/live` | Работает процесс Gateway |
-| GET | `/api/health/ready` | Gateway видит готовый Auth Service и его БД |
+| GET | `/api/health/ready` | Все четыре подключённых API отвечают на проверку готовности |
+| GET | `/api/health/services` | Состояние каждого API, HTTP-код и время ответа |
 
 Полные тела, ответы и правила доступа описаны в
 [Auth Service](../auth-service/README.md). Для OpenAPI базовый URL клиента —
@@ -85,9 +86,38 @@ TraceId. Настройка и сценарий показа — в [observabili
 Gateway использует контекст корня репозитория, как указано в Compose.
 
 Внутренние `/health/live` и `/health/ready` используются Docker HEALTHCHECK.
-Readiness проверяет `/health/ready` Auth Service с таймаутом 3 секунды.
+Readiness параллельно проверяет `/health/ready` Auth, Profile, Skill и Recommendation
+с таймаутом 3 секунды на сервис. Отказ любого из них даёт `503`; liveness остаётся
+независимой проверкой процесса Gateway. Проверки не пересылают Bearer и cookies
+посетителя и не следуют редиректам.
 Таймаут бездействия при проксировании — 30 секунд, Nginx ждёт 35 секунд.
 Пароли и ключи подписи остаются в Auth Service, персональные настройки — в ProfileService.
+
+Сводный отчёт можно открыть в браузере:
+http://127.0.0.1:8080/api/health/services. Ответ не кешируется и содержит только
+имена сервисов, результаты проверок и время ответа; внутренние адреса и тела
+ответов сервисов не публикуются. Заголовки `X-Request-ID` и `X-Trace-ID` сохранены.
+При готовности всех API возвращается `200`, при частичном отказе или таймауте —
+`503` с тем же форматом отчёта:
+
+```json
+{
+  "status": "ready",
+  "checkedAt": "2026-12-03T18:00:00Z",
+  "services": [
+    { "name": "auth", "status": "ready", "statusCode": 200, "durationMs": 5 },
+    { "name": "profile", "status": "ready", "statusCode": 200, "durationMs": 4 },
+    { "name": "skills", "status": "ready", "statusCode": 200, "durationMs": 3 },
+    { "name": "recommendations", "status": "ready", "statusCode": 200, "durationMs": 2 }
+  ]
+}
+```
+
+Если соединение не установлено или истёк таймаут, `statusCode` равен `null`.
+Это проверка доступности API по их собственным health endpoints, а не проверка
+полной бизнес-цепочки: например, она не подтверждает наличие реальных вакансий
+или доступность hh.ru. Новый сервис нужно добавить и в маршруты, и в список
+проверок `GatewayHealth.Services`.
 
 Nginx заменяет присланный клиентом X-Forwarded-For своим адресом соединения;
 Gateway также не использует произвольные forwarded-заголовки для принятия

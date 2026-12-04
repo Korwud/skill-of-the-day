@@ -1,22 +1,39 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { directions, basicSkills } from "../data";
-import { Link, TypeTag, LevelSelect } from "../components/UI";
+import { Link, TypeTag, LevelSelect, RequirementLegend } from "../components/UI";
+import Term from "../components/Term";
+import LearningProgress from "../components/LearningProgress";
 import RegionPicker from "../RegionPicker";
 import AccountSettings from "../AccountSettings";
 
+const tabs = [
+  ["account", "Учётная запись"],
+  ["regions", "Региональные настройки"],
+  ["skills", "Навыки"],
+  ["classification", "Классификация требований"],
+  ["delete", "Удаление учётки"],
+];
+
 export default function Profile({ profile, update, onDelete }) {
   const [draft, setDraft] = useState(structuredClone(profile)),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""), [tab, setTab] = useState(() => {
+      const requested = new URLSearchParams(location.hash.split("?")[1]).get("tab");
+      return tabs.some(([id]) => id === requested) ? requested : "account";
+    }),
+    [verticalTabs, setVerticalTabs] = useState(() => matchMedia("(min-width: 768px)").matches);
+  const tablist = useRef(null);
   const skills = directions[draft.direction].skills;
   useEffect(() => { setDraft(structuredClone(profile)); }, [profile.version]);
+  useEffect(() => {
+    const media = matchMedia("(min-width: 768px)");
+    const changeOrientation = () => setVerticalTabs(media.matches);
+    media.addEventListener("change", changeOrientation);
+    return () => media.removeEventListener("change", changeOrientation);
+  }, []);
+  function change(values) { setDraft(current => ({ ...current, ...values })); setMessage(""); }
   function toggle(skill) {
-    setDraft({
-      ...draft,
-      skills: draft.skills.includes(skill)
-        ? draft.skills.filter((s) => s !== skill)
-        : [...draft.skills, skill],
-    });
-    setMessage("");
+    change({ skills: draft.skills.includes(skill)
+      ? draft.skills.filter(s => s !== skill) : [...draft.skills, skill] });
   }
   async function save(event) {
     event.preventDefault();
@@ -24,126 +41,94 @@ export default function Profile({ profile, update, onDelete }) {
     if (await update({ ...draft, email: profile.email }))
       setMessage("Параметры сохранены на сервере. План обновлён с учётом ваших изменений.");
   }
+  function selectTab(id) {
+    setTab(id);
+    // Сохраняем раздел при перезагрузке профиля после конфликта версий.
+    const url = new URL(location.href);
+    url.hash = "/profile?" + new URLSearchParams({ tab: id });
+    history.replaceState(history.state, "", url);
+  }
+  function tabKeys(event) {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const index = tabs.findIndex(([id]) => id === tab);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+      : (index + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length;
+    selectTab(tabs[next][0]);
+    tablist.current.querySelector(`#settings-tab-${tabs[next][0]}`).focus();
+  }
   return (
-    <section className="container page">
-      <h1>Ваш профиль</h1>
-      <div className="profile-layout">
-        <form className="panel profile-form" onSubmit={save}>
-          <h2>Цель, география и навыки</h2>
-          <div className="profile-scope">
-            <label>
-              Направление
-              <select
-                aria-label="Направление"
-                value={draft.direction}
-                onChange={(event) => {
-                  setDraft({ ...draft, direction: event.target.value });
-                  setMessage("");
-                }}
-              >
-                {Object.entries(directions).map(([key, value]) => (
-                  <option value={key} key={key}>
-                    {value.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <LevelSelect
-              value={draft.level || "all"}
-              onChange={(level) => {
-                setDraft({ ...draft, level });
-                setMessage("");
-              }}
-            />
-          </div>
-          <RegionPicker
-            selected={draft.regions}
-            onChange={(regions) => {
-              setDraft({ ...draft, regions });
-              setMessage("");
-            }}
-          />
-          <SkillGroup
-            key={`${draft.direction}-basic`}
-            title="Базовые навыки"
-            skills={basicSkills[draft.direction]}
-            selected={draft.skills}
-            toggle={toggle}
-          />
-          <SkillGroup
-            key={`${draft.direction}-specialized`}
-            title="Специализированные навыки"
-            skills={skills.filter(
-              (skill) => !basicSkills[draft.direction].includes(skill),
-            )}
-            selected={draft.skills}
-            toggle={toggle}
-          />
-          {draft.skills.some((skill) => !skills.includes(skill)) && (
-            <p className="small muted">
-              Навыки других направлений сохранены в профиле.
-            </p>
-          )}
-          <div className="notice">
-            В профиле доступен полный список. Изученные базовые навыки
-            скрываются только из рекомендаций плана.
-          </div>
-          <div className="actions">
-            <button className="button">Сохранить изменения</button>
-            <Link to="plan" className="button secondary">
-              Вернуться к roadmap
-            </Link>
-          </div>
-          {message && (
-            <p role="status" className="notice">
-              {message}
-            </p>
-          )}
-        </form>
-        <aside className="profile-side">
-          <AccountSettings email={profile.email} onDelete={onDelete} />
-          <section className="panel requirement-legend">
-            <h2>Классификация требований вакансии</h2>
-            <div className="legend-tags wrap">
-              <TypeTag />
-              <TypeTag type="desired" />
-              <TypeTag type="mentioned" />
-            </div>
-          </section>
-        </aside>
+    <section className="container page profile-page">
+      <div className="page-heading">
+        <h1>Ваш профиль</h1>
+        <Link to="plan" className="button secondary">Вернуться к roadmap</Link>
+      </div>
+      <div className="settings-layout">
+        <div ref={tablist} role="tablist" aria-label="Разделы настроек"
+          aria-orientation={verticalTabs ? "vertical" : "horizontal"}
+          className="settings-tabs" onKeyDown={tabKeys}>
+          {tabs.map(([id, title]) => <button key={id} type="button" role="tab"
+            id={`settings-tab-${id}`} aria-selected={tab === id}
+            aria-controls={`settings-panel-${id}`} tabIndex={tab === id ? 0 : -1}
+            onClick={() => selectTab(id)}>{title}</button>)}
+        </div>
+        <div className="settings-content">
+          {tabs.map(([id]) => <div key={id} role="tabpanel" id={`settings-panel-${id}`}
+            aria-labelledby={`settings-tab-${id}`} hidden={tab !== id} tabIndex={0}>
+            {tab === id && (id === "account" || id === "delete") &&
+              <AccountSettings key={id} section={id} email={profile.email} onDelete={onDelete} />}
+            {tab === id && id === "classification" && <>
+              <RequirementLegend />
+              <div className="panel classification-explanation">
+                <h2>Как читать требования</h2>
+                <p><Term name="required" /> — нужен для включения вакансии в <Term name="coverage">охват</Term>.</p>
+                <p><Term name="desired" /> — преимущество при отклике, не ограничивает охват.</p>
+                <p><Term name="mentioned" /> — упоминание в вакансии, не требование.</p>
+                <p className="small muted">Классификация — пояснение типов, а не настройка расчёта. В публичной статистике есть отдельный фильтр по типу требования.</p>
+              </div>
+            </>}
+            {tab === id && ["regions", "skills"].includes(id) && <form className="panel profile-form" onSubmit={save}>
+              <h2>{id === "regions" ? "Региональные настройки" : "Ваши навыки и направление"}</h2>
+              {id === "regions" ? <RegionPicker selected={draft.regions} onChange={regions => change({ regions })} /> : <>
+                <div className="profile-scope">
+                  <label>Направление
+                    <select aria-label="Направление" value={draft.direction}
+                      onChange={event => change({ direction: event.target.value })}>
+                      {Object.entries(directions).map(([key, value]) => <option value={key} key={key}>{value.name}</option>)}
+                    </select>
+                  </label>
+                  <LevelSelect value={draft.level || "all"} onChange={level => change({ level })} />
+                </div>
+                <LearningProgress learned={skills.filter(skill => draft.skills.includes(skill)).length}
+                  total={skills.length} label="Изучение навыков направления" />
+                <SkillGroup key={`${draft.direction}-basic`} term="basic" title="Базовые навыки"
+                  skills={basicSkills[draft.direction]} selected={draft.skills} toggle={toggle} />
+                <SkillGroup key={`${draft.direction}-specialized`} term="specialized" title="Специализированные навыки"
+                  skills={skills.filter(skill => !basicSkills[draft.direction].includes(skill))}
+                  selected={draft.skills} toggle={toggle} />
+                {draft.skills.some(skill => !skills.includes(skill)) && <p className="small muted">Навыки других направлений сохранены в профиле.</p>}
+                <div className="notice">В профиле доступен полный список. Изученные базовые навыки скрываются только из рекомендаций плана.</div>
+              </>}
+              <div className="actions"><button className="button">Сохранить изменения</button></div>
+              {message && <p role="status" className="notice">{message}</p>}
+            </form>}
+          </div>)}
+        </div>
       </div>
     </section>
   );
 }
-function SkillGroup({ title, skills, selected, toggle }) {
+function SkillGroup({ title, term, skills, selected, toggle }) {
   const [query, setQuery] = useState("");
-  const filtered = skills.filter((skill) =>
-    skill.toLowerCase().includes(query.toLowerCase()),
-  );
-  return (
-    <fieldset className="skill-group panel">
-      <legend>{title}</legend>
-      <input
-        type="search"
-        aria-label={`Поиск: ${title.toLowerCase()}`}
-        placeholder="Найти навык…"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {filtered.map((skill) => (
-        <div className="profile-skill-row" key={skill}>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={selected.includes(skill)}
-              onChange={() => toggle(skill)}
-            />
-            {skill}
-          </label>
-          <TypeTag />
-        </div>
-      ))}
-      {!filtered.length && <p className="small muted">Навык не найден.</p>}
-    </fieldset>
-  );
+  const filtered = skills.filter(skill => skill.toLowerCase().includes(query.toLowerCase()));
+  return <fieldset className="skill-group panel" aria-label={title}>
+    <legend><Term name={term}>{title}</Term></legend>
+    <input type="search" aria-label={`Поиск: ${title.toLowerCase()}`} placeholder="Найти навык…"
+      value={query} onChange={event => setQuery(event.target.value)} />
+    {filtered.map(skill => <div className="profile-skill-row" key={skill}>
+      <label className="checkbox-row"><input type="checkbox" checked={selected.includes(skill)}
+        onChange={() => toggle(skill)} />{skill}</label><TypeTag />
+    </div>)}
+    {!filtered.length && <p className="small muted">Навык не найден.</p>}
+  </fieldset>;
 }

@@ -128,7 +128,7 @@ test("Deficit selection recalculates both views and evidence; tabs remain next t
   await partialProfile(page);
   await page.goto("/#/plan");
   await expect(page.locator(".scope-line")).toContainText(
-    "Дата среза: 20.10.2026",
+    "Дата обновления: 20.10.2026",
   );
   await page.getByRole("button", { name: "Слой 3 · 46", exact: true }).click();
   await expect(page.locator(".metrics")).toContainText("Охват · 0 из 46");
@@ -189,11 +189,11 @@ test("Level filters landing statistics, market and saved profile; mentioned coun
   await page.goto("/");
   await page.getByLabel("Уровень", { exact: true }).selectOption("junior");
   for (const card of await page.locator(".market-card").all())
-    await expect(card).toContainText("Вакансий в срезе: 30");
+    await expect(card).toContainText("Вакансий: 30");
   await page.goto("/#/market");
   await page.getByLabel("Уровень", { exact: true }).selectOption("middle");
   await expect(page.locator(".market-summary")).toContainText(
-    "Вакансий в срезе: 30",
+    "Вакансий: 30",
   );
   await page
     .getByLabel("Тип требования", { exact: true })
@@ -202,6 +202,7 @@ test("Level filters landing statistics, market and saved profile; mentioned coun
     "Вакансий с упоминанием",
   );
   await page.goto("/#/profile");
+  await page.getByRole("tab", { name: "Навыки", exact: true }).click();
   await page.getByLabel("Уровень", { exact: true }).selectOption("senior");
   await page
     .getByRole("button", { name: "Сохранить изменения", exact: true })
@@ -336,10 +337,10 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(page.locator(".ranking-row .tag")).toHaveText("Желательный");
   await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
   await expect(page.locator(".ranking-list")).toContainText(
-    "Вакансий в срезе нет",
+    "Вакансий нет",
   );
   await expect(page.locator(".market-summary")).toContainText(
-    "Вакансий в срезе: 0",
+    "Вакансий: 0",
   );
   await expect(
     page.getByText("Сортировка: вакансий с требованием"),
@@ -385,7 +386,8 @@ test("Graph, table and selected skill share the same forecast; learned markers r
   await page.goto("/#/plan");
   await expect(page.locator(".roadmap-step")).toHaveCount(3);
   const step = page.locator(".roadmap-step").first();
-  await expect(step).toHaveText("Git");
+  await expect(step.locator(".skill-node")).toHaveText("Git");
+  await expect(step.locator(".roadmap-step-number")).toHaveText("Шаг 1");
   const opener = step.getByRole("button", { name: "Git", exact: true });
   await opener.hover();
   await expect(page.getByRole("tooltip")).toContainText("Вклад навыка: +24");
@@ -462,7 +464,7 @@ test("Manual recalculation uses the service and finishes without changing the fo
     );
     await expect(page.locator(".plan-content")).toHaveAttribute("disabled", "");
     await expect(page.locator(".roadmap-step button").first()).toBeDisabled();
-    await expect(page.locator(".roadmap-step").first()).toHaveText("Git");
+    await expect(page.locator(".roadmap-step .skill-node").first()).toHaveText("Git");
   } finally {
     release();
     await serverRequest;
@@ -485,6 +487,7 @@ test("Region settings support search and keyboard dismissal; an empty scope has 
   await page.setViewportSize({ width: 360, height: 800 });
   await partialProfile(page);
   await page.goto("/#/profile");
+  await page.getByRole("tab", { name: "Региональные настройки", exact: true }).click();
   const picker = page.locator(".region-picker");
   await picker.locator("summary").click();
   await page.getByLabel("Поиск региона").fill("Влади");
@@ -505,7 +508,7 @@ test("Region settings support search and keyboard dismissal; an empty scope has 
     .click();
   await page.goto("/#/plan");
   await expect(
-    page.getByRole("heading", { name: "Вакансий в срезе нет" }),
+    page.getByRole("heading", { name: "Вакансий нет" }),
   ).toBeVisible();
   await expect(page.locator(".layers")).toContainText("Слоёв нет");
   await expect(page.locator(".basic-node")).toHaveCount(2);
@@ -605,6 +608,7 @@ test("Account actions send requests, keep passwords ephemeral and require deleti
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
     "passphrase",
   );
+  await page.getByRole("tab", { name: "Удаление учётки", exact: true }).click();
   await page
     .getByRole("button", { name: "Удалить учётную запись", exact: true })
     .click();
@@ -735,6 +739,7 @@ test("Profile loading failure is visible and can be retried without substituting
 test("Failed profile writes do not report success or change the saved server settings", async ({ page }) => {
   await partialProfile(page);
   await page.goto("/#/profile");
+  await page.getByRole("tab", { name: "Навыки", exact: true }).click();
   await page.getByLabel("Уровень", { exact: true }).selectOption("senior");
   await page.route("**/api/profile/me", async route => {
     if (route.request().method() === "PUT") return route.fulfill({ status: 503, json: { title: "Сервис профиля временно недоступен." } });
@@ -744,5 +749,130 @@ test("Failed profile writes do not report success or change the saved server set
   await expect(page.getByRole("alert")).toContainText("недоступен");
   await expect(page.getByText("Параметры сохранены на сервере", { exact: false })).toHaveCount(0);
   await page.reload();
+  await page.getByRole("tab", { name: "Навыки", exact: true }).click();
   await expect(page.getByLabel("Уровень", { exact: true })).toHaveValue("all");
+});
+
+test("Learning progress reflects studied skills, including zero and saved changes", async ({ page }) => {
+  await page.goto("/#/plan");
+  const progress = page.getByRole("progressbar", { name: /Изучение базовых навыков/ });
+  await expect(progress).toHaveAttribute("value", "0");
+  await expect(progress).toHaveAttribute("max", "5");
+  await partialProfile(page); await page.goto("/#/plan");
+  await expect(progress).toHaveAttribute("value", "3");
+  await expect(progress).toHaveAttribute("aria-valuetext", "3 из 5 · 60%");
+  await page.goto("/#/profile");
+  await page.getByRole("tab", { name: "Навыки", exact: true }).click();
+  const skills = page.getByRole("progressbar", { name: /Изучение навыков направления/ });
+  await expect(skills).toHaveAttribute("value", "3");
+  await expect(skills).toHaveAttribute("max", "8");
+  await page.getByLabel("SQL", { exact: true }).check();
+  await expect(skills).toHaveAttribute("aria-valuetext", "4 из 8 · 50%");
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("сохранены на сервере");
+  await page.goto("/#/plan");
+  await expect(progress).toHaveAttribute("aria-valuetext", "4 из 5 · 80%");
+});
+
+test("Example steps share an axis and chart bar heights follow a common linear scale", async ({ page }) => {
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".example-node > strong")).toHaveText(["SQL", "REST API", "Git"]);
+    const centers = await page.locator(".example-node > strong, .flow-arrow").evaluateAll(nodes => nodes.map(node => {
+      const rect = node.getBoundingClientRect(); return rect.x + rect.width / 2;
+    }));
+    for (const center of centers) expect(Math.abs(center - centers[0])).toBeLessThan(1);
+    await page.goto("/#/login");
+    const line = await page.locator(".auth-mini-route strong, .mini-arrow").evaluateAll(nodes => nodes.map(node => {
+      const rect = node.getBoundingClientRect(); return rect.y + rect.height / 2;
+    }));
+    for (const center of line) expect(Math.abs(center - line[0])).toBeLessThan(1);
+    await page.goto("/#/market");
+    await expect(page.locator(".chart-bar")).toHaveCount(6);
+    const bars = await page.locator(".chart-bar").evaluateAll(nodes => nodes.map(node => ({
+      count: Number(node.dataset.count), height: node.getBoundingClientRect().height, bottom: node.getBoundingClientRect().bottom,
+    })));
+    const scale = bars.find(bar => bar.count > 0);
+    for (const bar of bars) {
+      expect(Math.abs(bar.height - bar.count / scale.count * scale.height)).toBeLessThan(.2);
+      expect(Math.abs(bar.bottom - scale.bottom)).toBeLessThan(1);
+    }
+    expect(new Set(bars.map(bar => bar.height)).size).toBeGreaterThan(1);
+    await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
+    for (const bar of await page.locator(".chart-bar").all()) expect((await bar.boundingBox()).height).toBe(0);
+    await fits(page);
+  }
+});
+
+test("Five settings tabs are keyboard accessible and keep a shared draft across sections", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await partialProfile(page); await page.goto("/#/profile");
+  const tabs = page.getByRole("tablist", { name: "Разделы настроек" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Учётная запись", "Региональные настройки", "Навыки", "Классификация требований", "Удаление учётки"]);
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Учётная запись");
+  await tabs.getByRole("tab", { name: "Учётная запись", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Региональные настройки");
+  await page.getByRole("button", { name: "Убрать Москва", exact: true }).click();
+  await tabs.getByRole("tab", { name: "Навыки", exact: true }).click();
+  await page.getByLabel("Уровень", { exact: true }).selectOption("senior");
+  await page.getByLabel("SQL", { exact: true }).check();
+  await tabs.getByRole("tab", { name: "Региональные настройки", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Убрать Москва", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("сохранены на сервере");
+  await page.reload();
+  await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Региональные настройки");
+  for (const name of ["Навыки", "Классификация требований", "Удаление учётки", "Учётная запись", "Региональные настройки"]) {
+    await page.getByRole("tab", { name, exact: true }).click(); await fits(page);
+  }
+  await tabs.getByRole("tab", { name: "Навыки", exact: true }).click();
+  await expect(page.getByLabel("Уровень", { exact: true })).toHaveValue("senior");
+  await expect(page.getByLabel("SQL", { exact: true })).toBeChecked();
+  await page.screenshot({ path: "/tmp/skill-day-settings-reviewed-mobile.png", fullPage: true });
+});
+
+test("Glossary explanations work with focus, Escape and inside the skill dialog", async ({ page }) => {
+  await partialProfile(page); await page.goto("/#/plan");
+  const help = page.locator(".layers").getByRole("button", { name: "Что означает «Слои дефицита»?", exact: true });
+  await help.focus();
+  await expect(page.locator(".term-tooltip")).toContainText("Выбор слоя пересчитывает план");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".term-tooltip")).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await page.getByRole("button", { name: "Git", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await page.keyboard.press("Tab");
+  await dialog.getByRole("button", { name: "Что означает «Вклад навыка»?", exact: true }).focus();
+  const tooltip = dialog.locator(".term-tooltip");
+  await expect(tooltip).toBeVisible();
+  expect(await tooltip.evaluate(node => {
+    const r = node.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + 10, r.y + 10);
+    return node.contains(hit);
+  })).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.locator("h1").click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "/tmp/skill-day-plan-reviewed-desktop.png", fullPage: true });
+});
+
+test.describe("Glossary on touch devices", () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  test("A tap opens a readable in-viewport explanation and outside tap closes it", async ({ page }) => {
+    await partialProfile(page); await page.goto("/#/plan");
+    await page.locator(".layers").getByRole("button", { name: "Что означает «Слои дефицита»?", exact: true }).tap();
+    const tooltip = page.locator(".term-tooltip");
+    await expect(tooltip).toBeVisible();
+    const box = await tooltip.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await page.locator("h1").tap();
+    await expect(tooltip).toHaveCount(0);
+    await page.screenshot({ path: "/tmp/skill-day-plan-reviewed-mobile.png", fullPage: true });
+  });
 });

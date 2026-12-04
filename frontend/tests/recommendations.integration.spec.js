@@ -14,7 +14,7 @@ test.describe("Real RecommendationService through Gateway", () => {
       await page.getByLabel("Пароль", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Войти", exact: true }).click();
       await expect(page.locator(".metrics")).toContainText("Охват · 24 из 120");
-      await expect(page.locator(".scope-line")).toContainText("Дата среза: 20.10.2026");
+      await expect(page.locator(".scope-line")).toContainText("Дата обновления: 20.10.2026");
       await page.getByRole("button", { name: "Git", exact: true }).hover();
       await expect(page.getByRole("tooltip")).toContainText("Вклад навыка: +24");
       await page.getByRole("button", { name: "Git", exact: true }).click();
