@@ -14,19 +14,9 @@ if (args.Contains("--healthcheck"))
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceTelemetry("api-gateway");
-var authAddress = builder.Configuration["ReverseProxy:Clusters:auth:Destinations:primary:Address"];
-if (!Uri.TryCreate(authAddress, UriKind.Absolute, out var authUri) ||
-    authUri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(authUri.UserInfo) ||
-    authUri.AbsolutePath != "/" || !string.IsNullOrEmpty(authUri.Query) || !string.IsNullOrEmpty(authUri.Fragment))
-    throw new InvalidOperationException("Set ReverseProxy:Clusters:auth:Destinations:primary:Address to the Auth Service HTTP(S) origin.");
-
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 builder.Services.AddProblemDetails();
-builder.Services.AddHttpClient("auth-readiness", client =>
-{
-    client.BaseAddress = authUri;
-    client.Timeout = TimeSpan.FromSeconds(3);
-});
+GatewayHealth.Register(builder);
 
 var app = builder.Build();
 app.UseServiceRequestLogging();
@@ -54,6 +44,12 @@ app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
 app.MapGet("/health/ready", Readiness);
 app.MapGet("/api/health/live", () => Results.Ok(new { status = "ok" }));
 app.MapGet("/api/health/ready", Readiness);
+app.MapGet("/api/health/services", async (HttpContext http, GatewayHealth health) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    var report = await health.CheckAsync(http.RequestAborted);
+    return Results.Json(report, statusCode: report.Status == "ready" ? 200 : 503);
+});
 
 // Auth Service validates credentials, JWTs, session revocation, roles and Origin.
 // YARP transports Authorization, Cookie, Set-Cookie, query strings and status codes.
@@ -66,15 +62,11 @@ app.MapFallback("/{**path}", (HttpContext http) => Results.Problem(
 
 await app.RunAsync();
 
-static async Task<IResult> Readiness(IHttpClientFactory clients, CancellationToken cancellation)
+static async Task<IResult> Readiness(HttpContext http, GatewayHealth health)
 {
-    try
-    {
-        using var response = await clients.CreateClient("auth-readiness").GetAsync("health/ready", cancellation);
-        if (response.IsSuccessStatusCode) return Results.Ok(new { status = "ready" });
-    }
-    catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException) { }
-    return Results.Json(new { status = "unavailable" }, statusCode: 503);
+    http.Response.Headers.CacheControl = "no-store";
+    var report = await health.CheckAsync(http.RequestAborted);
+    return Results.Json(new { report.Status }, statusCode: report.Status == "ready" ? 200 : 503);
 }
 
 public partial class Program;

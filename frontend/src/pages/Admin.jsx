@@ -1,3 +1,4 @@
+import Term from "../components/Term";
 import React, { useState } from "react";
 import {
   directions,
@@ -75,7 +76,7 @@ export default function Admin() {
     <section className="container page admin-page">
       <h1>Контроль качества данных</h1>
       <p className="scope-line">
-        Системный анализ · Москва + удалённо · {SNAPSHOT_DATE}
+        Системный анализ · Москва + удалённо · <Term name="updated" />: {SNAPSHOT_DATE}
       </p>
       <CatalogImport />
       <div className="two-columns admin-metrics">
@@ -87,7 +88,7 @@ export default function Admin() {
           </p>
         </section>
         <section className="metric metric-primary">
-          <h2>Вакансий в срезе: {jobs.length}</h2>
+          <h2><Term name="vacancies" />: {jobs.length}</h2>
           <p>Демонстрационный срез системных аналитиков</p>
         </section>
       </div>

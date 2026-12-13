@@ -23,6 +23,7 @@ test.describe("Real ProfileService through Gateway", () => {
     try {
       await login(page, email);
       await page.goto("/#/profile");
+      await page.getByRole("tab", { name: "Навыки", exact: true }).click();
       await page.getByLabel("Направление", { exact: true }).selectOption("qa");
       await page.getByLabel("Уровень", { exact: true }).selectOption("middle");
       await page.getByLabel("SQL", { exact: true }).check();
@@ -31,6 +32,7 @@ test.describe("Real ProfileService through Gateway", () => {
       const other = await device.newPage();
       await login(other, email);
       await other.goto("/#/profile");
+      await other.getByRole("tab", { name: "Навыки", exact: true }).click();
       await expect(other.getByLabel("Направление", { exact: true })).toHaveValue("qa");
       await expect(other.getByLabel("Уровень", { exact: true })).toHaveValue("middle");
       await expect(other.getByLabel("SQL", { exact: true })).toBeChecked();
@@ -44,6 +46,7 @@ test.describe("Real ProfileService through Gateway", () => {
       await other.getByRole("button", { name: "Загрузить актуальный профиль", exact: true }).click();
       await expect(other.getByLabel("Уровень", { exact: true })).toHaveValue("senior");
       await page.reload();
+      await page.getByRole("tab", { name: "Навыки", exact: true }).click();
       await expect(page.getByLabel("Уровень", { exact: true })).toHaveValue("senior");
     } finally {
       await device.close();
@@ -63,12 +66,14 @@ test.describe("Real ProfileService through Gateway", () => {
       }, { key });
       await login(page, email);
       await page.goto("/#/profile");
+      await page.getByRole("tab", { name: "Навыки", exact: true }).click();
       await expect(page.getByLabel("Уровень", { exact: true })).toHaveValue("senior");
       await expect(page.getByLabel("Анализ требований", { exact: true })).toBeChecked();
       await expect(page.getByLabel("SQL", { exact: true })).toBeChecked();
       expect(await page.evaluate(key => localStorage.getItem(key), key)).toBeNull();
       await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ direction: "qa", level: "intern", regions: [], skills: [] })), key);
       await page.reload();
+      await page.getByRole("tab", { name: "Навыки", exact: true }).click();
       await expect(page.getByLabel("Уровень", { exact: true })).toHaveValue("senior");
       await expect(page.getByLabel("Направление", { exact: true })).toHaveValue("analyst");
     } finally { await client.call("/account", { currentPassword: password }, { method: "DELETE", auth: true, expected: 204 }); }

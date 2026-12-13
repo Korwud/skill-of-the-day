@@ -37,12 +37,14 @@ test.describe("Real SkillService JSON import", () => {
       await page.screenshot({ path: "/tmp/skill-day-catalog-import-mobile.png", fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.goto("/#/profile");
+      await page.getByRole("tab", { name: "Навыки", exact: true }).click();
       const basic = page.getByRole("group", { name: "Базовые навыки", exact: true });
       await expect(basic.getByLabel(name, { exact: true })).toBeVisible();
       await basic.getByLabel(name, { exact: true }).check();
       await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
       await expect(page.getByRole("status")).toContainText("Параметры сохранены на сервере");
       await page.reload();
+      await page.getByRole("tab", { name: "Навыки", exact: true }).click();
       await expect(page.getByLabel(name, { exact: true })).toBeChecked();
     } finally {
       sql(`BEGIN; SELECT pg_advisory_xact_lock(72619112501); DELETE FROM skill.skills WHERE code='${code}'; UPDATE skill.catalog_state SET version=version+1 WHERE id=1; DELETE FROM skill.catalog_imports WHERE actor_id='${admin.id}'; COMMIT;`);

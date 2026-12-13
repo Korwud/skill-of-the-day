@@ -1,3 +1,4 @@
+import Term from "./Term";
 import React, { useEffect, useRef, useState } from "react";
 import SkillNode from "./SkillNode";
 
@@ -28,12 +29,12 @@ export default function RoadmapGraph({
   };
   return (
     <section className="panel graph-plan" aria-label="Графический roadmap">
-      <h2>Графический roadmap</h2>
+      <h2><Term name="roadmap">Графический roadmap</Term></h2>
       <p className="small graph-caption">
-        Базовые навыки сверху; специализированные — по убыванию вклада навыка.
+        <Term name="basic" /> сверху; <Term name="specialized">специализированные</Term> — по убыванию <Term name="contribution">вклада навыка</Term>.
       </p>
       <section className="graph-basics" aria-label="Базовые навыки плана">
-        <h3>Базовые навыки · пока не изучены</h3>
+        <h3><Term name="basic" /> · пока не изучены</h3>
         {remaining.length ? (
           <div className="graph-basic-nodes">
             {remaining.map((skill) => (
@@ -49,7 +50,7 @@ export default function RoadmapGraph({
             ))}
           </div>
         ) : (
-          <p className="small">Все базовые навыки изучены ✓</p>
+          <p className="small">Все <Term name="basic">базовые навыки</Term> изучены ✓</p>
         )}
       </section>
       {remaining.length > 0 && steps.length > 0 && (
@@ -89,6 +90,7 @@ export default function RoadmapGraph({
                   aria-label={"Шаг " + (index + 1)}
                   style={{ gridRow: row * 2 + 1, gridColumn: col * 2 + 1 }}
                 >
+                  <span className="roadmap-step-number">Шаг {index + 1}</span>
                   {step.skills.map((skill) => (
                     <SkillNode
                       key={skill}
@@ -104,7 +106,7 @@ export default function RoadmapGraph({
                 </div>
                 {next && (
                   <span
-                    className="map-connector"
+                    className={`map-connector${next.row === row ? " map-connector-horizontal" : ""}`}
                     aria-hidden="true"
                     style={{
                       gridRow: next.row === row ? row * 2 + 1 : row * 2 + 2,
@@ -129,8 +131,8 @@ export default function RoadmapGraph({
         </p>
       )}
       <p className="small roadmap-explanation">
-        Наведите на навык или перейдите к нему клавиатурой, чтобы увидеть вклад,
-        прирост охвата и вакансии-основания. На телефоне нажмите на узел.
+        Наведите на навык или перейдите к нему клавиатурой, чтобы увидеть <Term name="contribution">вклад навыка</Term>,
+        {" "}<Term name="gain">прирост охвата</Term> и <Term name="basis">вакансии-основания</Term>. На телефоне нажмите на узел.
       </p>
     </section>
   );

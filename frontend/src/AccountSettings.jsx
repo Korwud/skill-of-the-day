@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Modal } from "./components/UI";
 import { useAuth } from "./components/AuthProvider";
 
-export default function AccountSettings({ email, onDelete }) {
+export default function AccountSettings({ email, onDelete, section = "account" }) {
   const { request, clearSession } = useAuth();
   const [address, setAddress] = useState(email || ""),
     [emailMessage, setEmailMessage] = useState(""),
@@ -84,7 +84,7 @@ export default function AccountSettings({ email, onDelete }) {
   }
   return (
     <>
-      <section className="panel account-panel">
+      {section === "account" && <section className="panel account-panel">
         <span className="eyebrow">Учётная запись</span>
         <h3>Данные и доступ</h3>
         <p className="small muted">
@@ -171,8 +171,8 @@ export default function AccountSettings({ email, onDelete }) {
             )}
           </form>
         </details>
-      </section>
-      <section className="panel reset-panel">
+      </section>}
+      {section === "delete" && <section className="panel reset-panel">
         <h3>Удаление учётной записи</h3>
         <p className="small muted">
           Учётная запись и её сессии будут удалены. Персональные настройки на
@@ -185,7 +185,7 @@ export default function AccountSettings({ email, onDelete }) {
         >
           Удалить учётную запись
         </button>
-      </section>
+      </section>}
       {confirm && (
         <Modal
           title="Удалить учётную запись?"

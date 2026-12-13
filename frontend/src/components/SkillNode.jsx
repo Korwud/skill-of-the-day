@@ -1,3 +1,4 @@
+import Term from "./Term";
 import React, {
   useEffect,
   useId,
@@ -114,7 +115,9 @@ export default function SkillNode({
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) show();
         }}
-        onBlur={hide}
+        onBlur={event => {
+          if (!hint.current?.contains(event.relatedTarget)) hide();
+        }}
         onKeyDown={(event) => {
           touch.current = false;
           setTouchHintOpen(false);
@@ -142,26 +145,30 @@ export default function SkillNode({
             style={position || { left: 16, top: 8, visibility: "hidden" }}
             onPointerEnter={show}
             onPointerLeave={hideSoon}
+            onFocusCapture={show}
+            onBlurCapture={event => {
+              if (!hint.current?.contains(event.relatedTarget) && event.relatedTarget !== button.current) hide();
+            }}
           >
             <strong className="tooltip-skill-name">{skill}</strong>
             <TypeTag type={info.category} />
             <p>
-              Вклад навыка:{" "}
+              <Term name="contribution" />:{" "}
               <strong>
                 +{info.gain}{" "}
                 {vacancyText(info.gain).split(" ").slice(1).join(" ")}
               </strong>
             </p>
             <p>
-              Прирост охвата: <strong>+{formatNumber(info.points)} п.п.</strong>
+              <Term name="gain" />: <strong>+{formatNumber(info.points)} п.п.</strong>
             </p>
             <p className="small">
-              Процентные пункты — разница между процентами охвата:{" "}
+              <Term name="point">Процентные пункты</Term> — разница между процентами <Term name="coverage">охвата</Term>:{" "}
               {percent(info.before, jobs.length)} →{" "}
               {percent(info.after, jobs.length)}.
             </p>
             <p>
-              Вакансии-основания: <strong>{info.gain}</strong>
+              <Term name="basis" />: <strong>{info.gain}</strong>
             </p>
             <p className="small muted">
               {step?.skills.length > 1 && (
