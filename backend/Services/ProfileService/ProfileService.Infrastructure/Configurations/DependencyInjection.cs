@@ -1,8 +1,9 @@
-using Core.Configurations;
+using FluentMigrator.Runner;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ProfileService.Application.Interfaces;
-using ProfileService.Infrastructure.Repositories;
+using Npgsql;
+using ProfileService.Application;
+using ProfileService.Infrastructure.Migrations;
 
 namespace ProfileService.Infrastructure.Configurations;
 
@@ -12,13 +13,21 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddSharedInfrastructure(configuration);
+        var connection = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("ProfileDb")
+            ?? throw new InvalidOperationException("ConnectionStrings:ProfileDb is required."));
 
-        services.AddScoped<Application.Services.ProfileManager>();
+        if (configuration["Database:Password"] is { Length: > 0 } password)
+            connection.Password = password;
 
+        services.AddSingleton(NpgsqlDataSource.Create(connection.ConnectionString));
         services.AddScoped<IProfileRepository, ProfileRepository>();
-        services.AddScoped<IUserSkillRepository, UserSkillRepository>();
-        services.AddScoped<IUserRegionRepository, UserRegionRepository>();
+
+        services.AddFluentMigratorCore()
+            .ConfigureRunner(runner => runner
+                .AddPostgres()
+                .WithGlobalConnectionString(connection.ConnectionString)
+                .ScanIn(typeof(InitialCreateProfileScheme).Assembly)
+                .For.Migrations());
 
         return services;
     }

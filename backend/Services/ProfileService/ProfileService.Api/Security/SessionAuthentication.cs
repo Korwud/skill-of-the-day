@@ -15,26 +15,39 @@ public sealed class SessionAuthentication(IOptionsMonitor<AuthenticationSchemeOp
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var raw = Request.Headers.Authorization.ToString();
+        
         if (string.IsNullOrEmpty(raw)) return AuthenticateResult.NoResult();
+        
         if (raw.Length > 8192 || !AuthenticationHeaderValue.TryParse(raw, out var header)
             || !header.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(header.Parameter))
             return AuthenticateResult.Fail("Invalid bearer token.");
+
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "auth/me");
             request.Headers.Authorization = header;
             using var response = await clients.CreateClient("auth").SendAsync(request, Context.RequestAborted);
+            
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 return AuthenticateResult.Fail("Session is invalid or revoked.");
+            
             if (!response.IsSuccessStatusCode) return Unavailable();
+            
             var user = await response.Content.ReadFromJsonAsync<AuthUser>(Context.RequestAborted);
+            
             if (user is null || user.Id == Guid.Empty) return Unavailable();
+            
             var claims = new[] { new Claim("sub", user.Id.ToString()) }
                 .Concat((user.Roles ?? []).Select(role => new Claim(ClaimTypes.Role, role)));
-            return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
+            
+            return AuthenticateResult.Success(
+                new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
         }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-        { return Unavailable(); }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException
+                                          or System.Text.Json.JsonException)
+        {
+            return Unavailable();
+        }
     }
 
     private AuthenticateResult Unavailable()

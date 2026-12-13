@@ -1,8 +1,9 @@
-using Core.Configurations;
+using FluentMigrator.Runner;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SkillService.Application.Interfaces;
-using SkillService.Infrastructure.Repositories;
+using Npgsql;
+using SkillService.Application;
+using SkillService.Infrastructure.Migrations;
 
 namespace SkillService.Infrastructure.Configurations;
 
@@ -12,15 +13,26 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddSharedInfrastructure(configuration);
+        var connection = new NpgsqlConnectionStringBuilder(
+            configuration.GetConnectionString("SkillDb")
+            ?? throw new InvalidOperationException(
+                "ConnectionStrings:SkillDb is required."));
 
-        services.AddScoped<Application.Services.SkillManager>();
-        services.AddScoped<Application.Services.SkillSynonymService>();
-        services.AddScoped<Application.Services.EducationalResourcesService>();
+        if (configuration["Database:Password"] is { Length: > 0 } password)
+            connection.Password = password;
 
-        services.AddScoped<ISkillRepository, SkillRepository>();
-        services.AddScoped<ISkillSynonymRepository, SkillSynonymRepository>();
-        services.AddScoped<IEducationalResourcesRepository, EducationalResourceRepository>();
+        var connectionString = connection.ConnectionString;
+
+        services.AddSingleton(NpgsqlDataSource.Create(connectionString));
+
+        services.AddScoped<ICatalogRepository, CatalogRepository>();
+
+        services.AddFluentMigratorCore()
+            .ConfigureRunner(runner => runner
+                .AddPostgres()
+                .WithGlobalConnectionString(connectionString)
+                .ScanIn(typeof(InitialCreateSkillScheme).Assembly)
+                .For.Migrations());
 
         return services;
     }
