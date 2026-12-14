@@ -1,5 +1,3 @@
-using SkillService.Application.Interfaces;
-using SkillService.Domain.Models;
 using VacancyService.Application.Interfaces;
 using VacancyService.Domain.Dto;
 using VacancyService.Domain.Models;
@@ -10,8 +8,8 @@ public class VacancyManager(
     IVacancyRepository vacancyRepository, 
     IVacancySnapshotRepository vacancySnapshotRepository,
     IVacancySkillRepository vacancySkillRepository,
-    IVacancyClient vacancyClient,
-    ISkillClient skillClient)
+    IVacancyClient vacancyClient)
+    //ISkillClient skillClient)
 {
     /// <summary>
     /// Временный метод до интеграции c кафкой
@@ -99,7 +97,7 @@ public class VacancyManager(
         
         var vacancyIdPairs = await vacancyRepository.AddVacancies(vacanciesList, cancellationToken);
 
-        await skillClient.AddSkills(skillList, cancellationToken);
+        /*await skillClient.AddSkills(skillList, cancellationToken);
 
         var skillsForVacancies = await skillClient.GetSkillsByName(skillList, cancellationToken);
 
@@ -109,7 +107,7 @@ public class VacancyManager(
             .GroupBy(vacancySkill => new { vacancySkill.VacancyId, vacancySkill.SkillId })
             .Select(group => group.First());
 
-        await vacancySkillRepository.AddVacancySkills(uniqueVacancySkills, cancellationToken);
+        await vacancySkillRepository.AddVacancySkills(uniqueVacancySkills, cancellationToken);*/
     }
 
     private IEnumerable<VacancySkill> GetAllVacancySkills(

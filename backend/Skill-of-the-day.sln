@@ -74,6 +74,16 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuthService.Infrastructure"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuthService.Api", "Services\AuthService\AuthService.Api\AuthService.Api.csproj", "{DEC06B65-DFC8-4AF7-8447-48AD3E2B87DA}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "VacancyCollectorService", "VacancyCollectorService", "{7E7149F4-D645-4418-BC6D-B62AF8281510}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyCollectorService.Domain", "Services\VacancyCollectorService\VacancyCollectorService.Domain\VacancyCollectorService.Domain.csproj", "{C2FC6F24-E3D4-4AA6-B835-8F57E009849D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyCollectorService.Infrastructure", "Services\VacancyCollectorService\VacancyCollectorService.Infrastructure\VacancyCollectorService.Infrastructure.csproj", "{FF54F57A-F650-4289-AEB5-5267AD3B86E4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyCollectorService.Application", "Services\VacancyCollectorService\VacancyCollectorService.Application\VacancyCollectorService.Application.csproj", "{0350A77A-46D9-44EC-A36B-46AAD0D6629E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyCollectorService.Api", "Services\VacancyCollectorService\VacancyCollectorService.Api\VacancyCollectorService.Api.csproj", "{2156DA43-940D-44D0-A178-DE48BEF03AE2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -112,6 +122,11 @@ Global
 		{8340BBAA-B67E-492A-9236-8EF6D90294C9} = {B9AE3365-3F43-49E7-B13D-1E062D4393A5}
 		{1339C7A8-F9A1-4702-9E00-B8332636E876} = {B9AE3365-3F43-49E7-B13D-1E062D4393A5}
 		{DEC06B65-DFC8-4AF7-8447-48AD3E2B87DA} = {B9AE3365-3F43-49E7-B13D-1E062D4393A5}
+		{7E7149F4-D645-4418-BC6D-B62AF8281510} = {C3D4F723-0BDE-4B95-A4EF-319C3E1206D3}
+		{C2FC6F24-E3D4-4AA6-B835-8F57E009849D} = {7E7149F4-D645-4418-BC6D-B62AF8281510}
+		{FF54F57A-F650-4289-AEB5-5267AD3B86E4} = {7E7149F4-D645-4418-BC6D-B62AF8281510}
+		{0350A77A-46D9-44EC-A36B-46AAD0D6629E} = {7E7149F4-D645-4418-BC6D-B62AF8281510}
+		{2156DA43-940D-44D0-A178-DE48BEF03AE2} = {7E7149F4-D645-4418-BC6D-B62AF8281510}
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{C13BEE16-76A4-439C-AAD8-EE19ACE7ADCD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
@@ -218,5 +233,21 @@ Global
 		{DEC06B65-DFC8-4AF7-8447-48AD3E2B87DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DEC06B65-DFC8-4AF7-8447-48AD3E2B87DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DEC06B65-DFC8-4AF7-8447-48AD3E2B87DA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C2FC6F24-E3D4-4AA6-B835-8F57E009849D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C2FC6F24-E3D4-4AA6-B835-8F57E009849D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C2FC6F24-E3D4-4AA6-B835-8F57E009849D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C2FC6F24-E3D4-4AA6-B835-8F57E009849D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FF54F57A-F650-4289-AEB5-5267AD3B86E4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FF54F57A-F650-4289-AEB5-5267AD3B86E4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FF54F57A-F650-4289-AEB5-5267AD3B86E4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FF54F57A-F650-4289-AEB5-5267AD3B86E4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0350A77A-46D9-44EC-A36B-46AAD0D6629E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0350A77A-46D9-44EC-A36B-46AAD0D6629E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0350A77A-46D9-44EC-A36B-46AAD0D6629E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0350A77A-46D9-44EC-A36B-46AAD0D6629E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2156DA43-940D-44D0-A178-DE48BEF03AE2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2156DA43-940D-44D0-A178-DE48BEF03AE2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2156DA43-940D-44D0-A178-DE48BEF03AE2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2156DA43-940D-44D0-A178-DE48BEF03AE2}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

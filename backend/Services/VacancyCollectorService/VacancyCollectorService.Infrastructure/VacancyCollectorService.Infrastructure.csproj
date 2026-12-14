@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\..\Shared\Core\Core.csproj" />
+      <ProjectReference Include="..\VacancyCollectorService.Application\VacancyCollectorService.Application.csproj" />
+      <ProjectReference Include="..\VacancyCollectorService.Domain\VacancyCollectorService.Domain.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Confluent.Kafka" />
+      <PackageReference Include="Microsoft.AspNetCore.WebUtilities" />
+    </ItemGroup>
+
+</Project>
