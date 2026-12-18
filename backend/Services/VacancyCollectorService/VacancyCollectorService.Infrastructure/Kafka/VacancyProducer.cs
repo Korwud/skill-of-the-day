@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Confluent.Kafka;
@@ -20,9 +21,13 @@ public class VacancyProducer(IProducer<string, string> producer, string topic, I
         ArgumentNullException.ThrowIfNull(message);
 
         if (string.IsNullOrWhiteSpace(message.VacancyId))
-        {
             throw new ArgumentException("VacancyId не может быть пустым.", nameof(message));
-        }
+        
+        if (string.IsNullOrWhiteSpace(message.VacancyJson))
+            throw new ArgumentException("VacancyJson не может быть пустым.", nameof(message));
+
+        if (string.IsNullOrWhiteSpace(message.DetailsJson))
+            throw new ArgumentException("DetailsJson не может быть пустым.", nameof(message));
 
         var serializedMessage = JsonSerializer.Serialize(message, JsonOptions);
 
@@ -33,10 +38,8 @@ public class VacancyProducer(IProducer<string, string> producer, string topic, I
             Timestamp = new Timestamp(DateTime.UtcNow, TimestampType.CreateTime),
             Headers = new Headers
             {
-                { "content-type", System.Text.Encoding.UTF8.GetBytes(
-                    "application/json") },
-                { "schema-version", System.Text.Encoding.UTF8.GetBytes(
-                    "1") }
+                { "content-type", Encoding.UTF8.GetBytes("application/json") },
+                { "schema-version", Encoding.UTF8.GetBytes("1") }
             }
         };
 

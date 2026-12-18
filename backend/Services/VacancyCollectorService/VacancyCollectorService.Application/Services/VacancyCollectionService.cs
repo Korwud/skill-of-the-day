@@ -1,3 +1,4 @@
+
 using Microsoft.Extensions.Logging;
 using VacancyCollectorService.Application.Exceptions;
 using VacancyCollectorService.Application.Interfaces;
@@ -79,7 +80,7 @@ public class VacancyCollectionService(
 
             if (page == 0)
             {
-                totalFound = response.Found;
+                totalFound = response.Data.Found;
                 result.TotalFound += totalFound;
 
                 logger.LogInformation(
@@ -88,10 +89,14 @@ public class VacancyCollectionService(
                     totalFound);
             }
 
-            var vacancies = response.Items?.ToList();
+            var vacancies = response.Data.Items?.ToList();
 
             if (vacancies is null || vacancies.Count == 0)
                 break;
+
+            if (vacancies.Count != response.RawVacancies.Count)
+                throw new InvalidOperationException(
+                    "Количество десериализованных вакансий не совпадает с количеством исходных JSON.");
 
             logger.LogInformation(
                 "Направление {Profession}: страница {Page}, получено {Count} вакансий",
@@ -101,9 +106,12 @@ public class VacancyCollectionService(
 
             var messages = new List<VacancyRawMessage>();
 
-            foreach (var vacancy in vacancies)
+            for (var i = 0; i < vacancies.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                var vacancy = vacancies[i];
+                var vacancyJson = response.RawVacancies[i];
 
                 if (!long.TryParse(vacancy.ExternalId, out var vacancyId))
                 {
@@ -113,9 +121,11 @@ public class VacancyCollectionService(
 
                 try
                 {
-                    var details = await vacancyClient.FetchVacancyDetails(vacancyId, cancellationToken);
+                    var detailsJson = await vacancyClient.FetchVacancyDetails(
+                        vacancyId,
+                        cancellationToken);
 
-                    if (details is null)
+                    if (detailsJson is null)
                     {
                         result.Skipped++;
                         continue;
@@ -127,8 +137,8 @@ public class VacancyCollectionService(
                         Direction = profession,
                         CollectedAt = DateTime.UtcNow,
                         Source = "hh.ru",
-                        Vacancy = vacancy,
-                        Details = details
+                        VacancyJson = vacancyJson,
+                        DetailsJson = detailsJson
                     });
                 }
                 catch (OperationCanceledException)
@@ -191,7 +201,7 @@ public class VacancyCollectionService(
         if (options.Professions.Length == 0)
             throw new InvalidOperationException(
                 "Не заданы направления сбора вакансий.");
-        
+
         if (options.IntervalDays <= 0)
             throw new InvalidOperationException(
                 "Collector IntervalDays должен быть больше нуля.");
