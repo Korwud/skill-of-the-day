@@ -1,4 +1,3 @@
-
 using Microsoft.Extensions.Logging;
 using VacancyCollectorService.Application.Exceptions;
 using VacancyCollectorService.Application.Interfaces;
@@ -27,6 +26,8 @@ public class VacancyCollectionService(
 
             var result = new CollectionResult();
 
+            var snapshot = Guid.NewGuid();
+
             logger.LogInformation("Начало сбора вакансий.");
 
             foreach (var profession in options.Professions)
@@ -40,6 +41,7 @@ public class VacancyCollectionService(
                 await CollectProfessionAsync(
                     profession,
                     result,
+                    snapshot,
                     cancellationToken);
             }
 
@@ -58,7 +60,7 @@ public class VacancyCollectionService(
         }
     }
 
-    private async Task CollectProfessionAsync(string profession, CollectionResult result, CancellationToken cancellationToken)
+    private async Task CollectProfessionAsync(string profession, CollectionResult result, Guid snapshot, CancellationToken cancellationToken)
     {
         var queryParams = new Dictionary<string, string?>
         {
@@ -133,6 +135,7 @@ public class VacancyCollectionService(
 
                     messages.Add(new VacancyRawMessage
                     {
+                        Snapshot = snapshot,
                         VacancyId = vacancy.ExternalId,
                         Direction = profession,
                         CollectedAt = DateTime.UtcNow,

@@ -1,6 +1,3 @@
-using System.Net.Http.Headers;
-using VacancyService.Application.Interfaces;
-using VacancyService.Infrastructure.Clients;
 using VacancyService.Infrastructure.Configurations;
 using Core.Web;
 

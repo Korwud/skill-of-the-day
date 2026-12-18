@@ -42,11 +42,12 @@ public class VacancyProcessor : IVacancyProcessor
 
         return new VacancyProcessedMessage
         {
+            Snapshot = message.Snapshot,
             VacancyId = !string.IsNullOrWhiteSpace(message.VacancyId)
                 ? message.VacancyId
                 : vacancy.Id ?? string.Empty,
 
-            Direction = message.Direction,
+            Directions = details.Directions.Select(direction => direction.Id),
             CollectedAt = message.CollectedAt,
             ProcessedAt = DateTime.UtcNow,
             Source = message.Source,
@@ -55,12 +56,12 @@ public class VacancyProcessor : IVacancyProcessor
             Description = CleanHtml(details?.Description),
 
             Employer = vacancy.Employer?.Name,
-            Area = vacancy.Area?.Name,
+            Area = vacancy.Area?.Id,
 
             Experience = vacancy.Experience?.Name,
             Employment = vacancy.EmploymentForm?.Name,
 
-            Schedule = string.Join(
+            WorkFormat = string.Join(
                 ", ",
                 vacancy.WorkFormat
                     .Where(x => !string.IsNullOrWhiteSpace(x.Name))

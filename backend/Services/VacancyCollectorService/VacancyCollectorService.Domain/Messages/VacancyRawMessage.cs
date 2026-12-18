@@ -2,6 +2,8 @@ namespace VacancyCollectorService.Domain.Messages;
 
 public class VacancyRawMessage
 {
+    public Guid Snapshot { get; set; }
+    
     public string VacancyId { get; set; } = "";
 
     public string Direction { get; set; } = "";

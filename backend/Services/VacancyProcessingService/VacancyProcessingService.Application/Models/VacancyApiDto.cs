@@ -36,7 +36,7 @@ public class VacancyEmployerDto
 
 public class VacancyAreaDto
 {
-    public string? Name { get; set; }
+    public string? Id { get; set; }
 }
 
 public class VacancyNamedValueDto
