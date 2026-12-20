@@ -16,6 +16,21 @@ public class VacancyProcessor : IVacancyProcessor
     {
         ArgumentNullException.ThrowIfNull(message);
 
+        if (message.Snapshot == Guid.Empty || message.CollectedAt <= DateTime.UnixEpoch || string.IsNullOrWhiteSpace(message.Direction))
+            throw new ArgumentException("Не указаны Snapshot, CollectedAt и Direction.");
+        if (message.Type == "snapshot-completed")
+        {
+            if (message.ExpectedVacancies is not (>= 0 and <= 10000))
+                throw new ArgumentException("Некорректное число вакансий в маркере среза.");
+            return new VacancyProcessedMessage
+            {
+                Type = message.Type, Snapshot = message.Snapshot, Direction = message.Direction,
+                CollectedAt = message.CollectedAt, ProcessedAt = DateTime.UtcNow,
+                ExpectedVacancies = message.ExpectedVacancies, Source = message.Source
+            };
+        }
+        if (message.Type != "vacancy") throw new ArgumentException("Неизвестный тип сообщения.");
+
         if (string.IsNullOrWhiteSpace(message.VacancyJson))
             throw new ArgumentException(
                 "VacancyJson не может быть пустым.",
@@ -34,7 +49,7 @@ public class VacancyProcessor : IVacancyProcessor
             message.DetailsJson,
             JsonOptions);
 
-        if (vacancy is null)
+        if (vacancy is null || details is null)
             throw new JsonException("Не удалось десериализовать данные вакансии.");
 
         if (string.IsNullOrWhiteSpace(vacancy.Name))
@@ -47,16 +62,19 @@ public class VacancyProcessor : IVacancyProcessor
                 ? message.VacancyId
                 : vacancy.Id ?? string.Empty,
 
-            Directions = details.Directions.Select(direction => direction.Id),
+            Direction = message.Direction,
+            Directions = details.Directions?.Select(direction => direction.Id) ?? [],
             CollectedAt = message.CollectedAt,
             ProcessedAt = DateTime.UtcNow,
             Source = message.Source,
 
             Title = vacancy.Name,
-            Description = CleanHtml(details?.Description),
+            Description = CleanHtml(details.Description),
 
             Employer = vacancy.Employer?.Name,
             Area = vacancy.Area?.Id,
+            Region = vacancy.Area?.Name,
+            Remote = vacancy.WorkFormat.Any(format => format.Id == "REMOTE"),
 
             Experience = vacancy.Experience?.Name,
             Employment = vacancy.EmploymentForm?.Name,

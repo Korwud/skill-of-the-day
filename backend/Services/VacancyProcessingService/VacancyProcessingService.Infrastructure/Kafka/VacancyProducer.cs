@@ -23,7 +23,7 @@ public class VacancyProducer(
 
         var kafkaMessage = new Message<string, string>
         {
-            Key = message.VacancyId,
+            Key = $"{message.Snapshot}:{message.Direction}:{message.VacancyId}",
             Value = value,
             Timestamp = new Timestamp(DateTime.UtcNow),
             Headers = new Headers

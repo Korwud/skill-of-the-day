@@ -2,6 +2,17 @@ namespace VacancyService.Application.Dto;
 
 public class VacancyProcessedMessage
 {
+    public string Type { get; set; } = "vacancy";
+    public string Direction { get; set; } = string.Empty;
+    public int? ExpectedVacancies { get; set; }
+    public string? Region { get; set; }
+    public string Level { get; set; } = "unspecified";
+    public bool Remote { get; set; }
+    public bool StructureRecognized { get; set; }
+    public string[] Required { get; set; } = [];
+    public string[] Desired { get; set; } = [];
+    public string[] Mentioned { get; set; } = [];
+
     public Guid Snapshot { get; set; }
     public string VacancyId { get; set; } = string.Empty;
 

@@ -14,7 +14,6 @@
 
     <ItemGroup>
       <PackageReference Include="Confluent.Kafka" />
-      <PackageReference Include="Microsoft.AspNetCore.WebUtilities" />
     </ItemGroup>
 
 </Project>

@@ -1,0 +1,177 @@
+using System.Text.Json;
+using Dapper;
+using FluentMigrator.Runner;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using RecommendationService.Domain;
+using RecommendationService.Infrastructure;
+using VacancyCollectorService.Application.Interfaces;
+using VacancyCollectorService.Application.Models;
+using VacancyCollectorService.Application.Options;
+using VacancyCollectorService.Application.Services;
+using VacancyCollectorService.Domain.Dto;
+using VacancyService.Application.Dto;
+using VacancyService.Application.Interfaces;
+using VacancyService.Application.Services;
+using VacancyService.Infrastructure.Configurations;
+using VacancyService.Infrastructure.Repositories;
+using Raw = VacancyCollectorService.Domain.Messages.VacancyRawMessage;
+using ProcessingRaw = VacancyProcessingService.Domain.Messages.VacancyRawMessage;
+using Processor = VacancyProcessingService.Application.Services.VacancyProcessor;
+
+var connection = Environment.GetEnvironmentVariable("VACANCY_TEST_CONNECTION")
+    ?? throw new InvalidOperationException("VACANCY_TEST_CONNECTION is required.");
+if (!new NpgsqlConnectionStringBuilder(connection).Database!.StartsWith("skill_day_vacancy_test_"))
+    throw new InvalidOperationException("Use an isolated test database.");
+var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+{
+    ["ConnectionStrings:DefaultConnection"] = connection, ["Kafka:Enabled"] = "false"
+}).Build();
+await using var provider = new ServiceCollection().AddVacancyInfrastructure(configuration).BuildServiceProvider();
+await using var scope = provider.CreateAsyncScope();
+var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+runner.MigrateUp(20261017191900);
+await using var db = NpgsqlDataSource.Create(connection);
+await using (var sql = await db.OpenConnectionAsync())
+{
+    // A pre-upgrade row must survive the additive migration.
+    await sql.ExecuteAsync("INSERT INTO vacancy.vacancy_snapshots(collected_at) VALUES ('2026-01-01')");
+}
+runner.MigrateUp(); runner.MigrateUp();
+var repository = new VacancyIngestionRepository(db);
+var manager = new VacancyManager(repository);
+DateTimeOffset date = DateTimeOffset.UtcNow.UtcDateTime.Date.AddDays(-10);
+var passed = 0;
+void Check(bool valid, string message) { if (!valid) throw new Exception(message); passed++; Console.WriteLine("PASS " + message); }
+async Task Reject<T>(Func<Task> action, string message) where T : Exception
+{
+    try { await action(); } catch (T) { Check(true, message); return; }
+    throw new Exception("Expected " + typeof(T).Name + ": " + message);
+}
+VacancyProcessedMessage Job(Guid id, string vacancyId = "job", string direction = "analyst") => new()
+{
+    Snapshot = id, Direction = direction, CollectedAt = date, VacancyId = vacancyId,
+    Title = "Системный аналитик", Region = "Москва", Area = "1", Url = "https://hh.ru/vacancy/123",
+    KeySkills = ["SQL", "Git"], Description = "PRIVATE EMPLOYER DESCRIPTION"
+};
+VacancyProcessedMessage Done(Guid id, int count, string direction = "analyst") => new()
+{
+    Type = "snapshot-completed", Snapshot = id, Direction = direction, CollectedAt = date,
+    ExpectedVacancies = count
+};
+var token = CancellationToken.None;
+Check(await repository.IsReadyAsync(token), "migrations are repeatable and readiness checks the schema");
+await using (var sql = await db.OpenConnectionAsync())
+    Check(await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM vacancy.vacancy_snapshots WHERE external_id IS NULL") == 1,
+        "migration preserves historical snapshots");
+Check(await repository.LatestAsync("analyst", token) is null, "no completed snapshot is distinct from an empty slice");
+
+var first = Guid.NewGuid();
+await manager.ProcessVacancy(Done(first, 2), token);
+await manager.ProcessVacancy(Job(first, "a"), token);
+Check(await repository.LatestAsync("analyst", token) is null, "early completion marker does not expose a partial snapshot");
+await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => new VacancyManager(new VacancyIngestionRepository(db)).ProcessVacancy(Job(first, "a"), token)));
+await manager.ProcessVacancy(Job(first, "b"), token);
+var latest = (await repository.LatestAsync("analyst", token))!;
+Check(latest.Vacancies.Length == 2 && latest.SnapshotId == first.ToString(), "parallel replay and new consumers do not duplicate vacancies or snapshots");
+Check(latest.CollectedAt == date && latest.CollectedAt.Offset == TimeSpan.Zero, "snapshot date retains UTC and its original instant");
+await Reject<ArgumentException>(() => manager.ProcessVacancy(Job(first, "unexpected-extra"), token), "extra records cannot invalidate an already complete snapshot");
+Check(latest.Vacancies.All(job => !job.StructureRecognized && job.Required.Length == 0 && job.Mentioned.SequenceEqual(new[] { "SQL", "Git" })),
+    "unclassified HH key skills remain mentions and do not become mandatory requirements");
+Check(!JsonSerializer.Serialize(latest).Contains("PRIVATE EMPLOYER"), "the recommendation contract omits descriptions and quotes");
+
+var second = Guid.NewGuid(); date = date.AddDays(1);
+await manager.ProcessVacancy(Job(second), token);
+Check((await repository.LatestAsync("analyst", token))!.SnapshotId == first.ToString(), "a newer incomplete run leaves the previous complete snapshot visible");
+await manager.ProcessVacancy(Done(second, 1), token);
+await Reject<ArgumentException>(() => manager.ProcessVacancy(Done(second, 5), token), "conflicting completion markers cannot change a sealed count");
+Check((await new VacancyIngestionRepository(db).LatestAsync("analyst", token))!.SnapshotId == second.ToString(), "the latest complete slice survives repository recreation");
+await manager.ProcessVacancy(Job(second, direction: "qa"), token);
+Check(await repository.LatestAsync("qa", token) is null, "snapshot completion is isolated by direction");
+await manager.ProcessVacancy(Done(second, 1, "qa"), token);
+Check((await repository.LatestAsync("qa", token))!.Vacancies[0].Direction == "qa", "one external vacancy can belong to separate direction slices");
+
+var empty = Guid.NewGuid(); date = date.AddDays(1);
+await manager.ProcessVacancy(Done(empty, 0), token);
+Check((await repository.LatestAsync("analyst", token))!.Vacancies.Length == 0, "an explicitly completed zero-result slice replaces stale data");
+var invalid = Job(Guid.NewGuid()); invalid.Direction = "unknown";
+await Reject<ArgumentException>(() => manager.ProcessVacancy(invalid, token), "unknown directions are rejected");
+invalid = Job(Guid.NewGuid()); invalid.Required = null!;
+await Reject<ArgumentException>(() => manager.ProcessVacancy(invalid, token), "null requirements are rejected before storage");
+var rolledBackId = Guid.NewGuid(); var bad = Job(rolledBackId); bad.WorkFormat = new string('x', 101);
+await Reject<PostgresException>(() => manager.ProcessVacancy(bad, token), "a failed vacancy insert rolls back snapshot creation");
+await using (var sql = await db.OpenConnectionAsync())
+    Check(await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM vacancy.vacancy_snapshots WHERE external_id=@Id", new { Id = rolledBackId }) == 0,
+        "rollback leaves no orphan snapshot");
+
+// Persist a mixed fixture for API tests. Recognized rows model the future classifier's explicit output.
+date = date.AddDays(1); var apiId = Guid.NewGuid();
+var recognized = Job(apiId, "recognized"); recognized.StructureRecognized = true; recognized.Required = ["SQL"];
+var unrecognized = Job(apiId, "unrecognized"); unrecognized.Url = "javascript:alert(1)";
+await manager.ProcessVacancy(recognized, token); await manager.ProcessVacancy(unrecognized, token);
+await manager.ProcessVacancy(Done(apiId, 2), token);
+var snapshotJson = JsonSerializer.Serialize(await repository.LatestAsync("analyst", token), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+var snapshot = JsonSerializer.Deserialize<RecommendationService.Domain.VacancySnapshot>(snapshotJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+Check(SourceValidation.Snapshot(snapshot), "real HTTP snapshot projection satisfies RecommendationService validation");
+var profile = new PlanProfile(Guid.NewGuid(), "analyst", "all", ["Москва"], ["Git"], 1);
+var catalog = new SkillCatalog(1, 1, [new("sql", "SQL", [], ["analyst"], []), new("git", "Git", [], ["analyst"], [])]);
+var plan = PlanCalculator.Calculate(profile, catalog, snapshot, "vacancy-service", null);
+Check(plan.Total == 1 && plan.Covered == 0 && plan.ExcludedVacancies == 1 && plan.Steps[0].Gain == 1 && plan.Steps[0].Metrics[0].BasisIds.Length == 1,
+    "stored recognized requirements produce consistent coverage, gain and evidence; unrecognized jobs are excluded");
+Check(PlanCalculator.Calculate(profile with { Level = "junior" }, catalog, snapshot, "vacancy-service", null).Total == 0,
+    "unspecified levels are not guessed from years of experience");
+
+// Exercise the actual collector and processor, passing their JSON contracts through serialization.
+async Task<List<Raw>> Collect(bool fail = false, bool emptyResult = false)
+{
+    var published = new RecordingProducer();
+    var collector = new VacancyCollectionService(new FakeClient(fail, emptyResult), published,
+        new CollectorOptions { Professions = ["Системный аналитик"], PageSize = 100 },
+        NullLogger<VacancyCollectionService>.Instance, new CollectionExecutionLock());
+    await collector.CollectAsync(token);
+    return published.Messages;
+}
+var messages = await Collect();
+Check(messages.Count == 2 && messages[1].Type == "snapshot-completed" && messages[1].ExpectedVacancies == 1 && messages[0].CollectedAt == messages[1].CollectedAt,
+    "collector deduplicates results and seals the direction with a common timestamp and count");
+Check(!(await Collect(fail: true)).Any(message => message.Type == "snapshot-completed"), "a failed details download never publishes a complete slice");
+Check((await Collect(emptyResult: true)).Single().ExpectedVacancies == 0, "collector seals a genuinely empty result");
+var processor = new Processor();
+foreach (var message in messages.AsEnumerable().Reverse())
+{
+    var rawJson = JsonSerializer.Serialize(message, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    var processed = processor.Process(JsonSerializer.Deserialize<ProcessingRaw>(rawJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))!);
+    var storageMessage = JsonSerializer.Deserialize<VacancyProcessedMessage>(JsonSerializer.Serialize(processed))!;
+    await manager.ProcessVacancy(storageMessage, token);
+}
+var collected = (await repository.LatestAsync("analyst", token))!;
+Check(collected.SnapshotId == messages[0].Snapshot.ToString() && collected.Vacancies[0] is { Region: "Москва", Remote: true, StructureRecognized: false },
+    "collector to processor to storage preserves direction, region, remote flag and completion across reversed delivery");
+await Reject<ArgumentException>(() => Task.Run(() => processor.Process(new ProcessingRaw { Type = "bad" })), "invalid stream contracts fail explicitly");
+// Keep the recognized fixture latest for the HTTP assertions.
+date = DateTimeOffset.UtcNow.AddDays(1); var final = Guid.NewGuid();
+recognized.Snapshot = final; recognized.CollectedAt = date; unrecognized.Snapshot = final; unrecognized.CollectedAt = date;
+await manager.ProcessVacancy(recognized, token); await manager.ProcessVacancy(unrecognized, token);
+await manager.ProcessVacancy(Done(final, 2), token);
+Console.WriteLine($"RESULT {passed} checks passed");
+
+sealed class RecordingProducer : IVacancyProducer
+{
+    public List<Raw> Messages { get; } = [];
+    public Task ProduceAsync(Raw message, CancellationToken cancellation)
+    { lock (Messages) Messages.Add(message); return Task.CompletedTask; }
+}
+sealed class FakeClient(bool fail, bool empty) : IVacancyClient
+{
+    public Task<VacancySearchResult> FetchGeneralVacancies(string profession, Dictionary<string, string?> query, CancellationToken cancellation) =>
+        Task.FromResult(new VacancySearchResult
+        {
+            Data = new VacancyAnswerDto { Found = empty ? 0 : 2, Items = empty ? [] : [new() { ExternalId = "123" }, new() { ExternalId = "123" }] },
+            RawVacancies = empty ? [] : [Vacancy, Vacancy]
+        });
+    public Task<string?> FetchVacancyDetails(long id, CancellationToken cancellation) =>
+        Task.FromResult<string?>(fail ? null : """{"description":"<p>SQL &amp; Git</p>","key_skills":[{"name":"SQL"},{"name":"Git"}]}""");
+    private const string Vacancy = """{"id":"123","name":"Системный аналитик","area":{"id":"1","name":"Москва"},"work_format":[{"id":"REMOTE","name":"Удалённо"}],"alternate_url":"https://hh.ru/vacancy/123"}""";
+}

@@ -1,0 +1,99 @@
+using System.Text.Json;
+using Dapper;
+using Npgsql;
+using VacancyService.Application.Dto;
+using VacancyService.Application.Interfaces;
+using VacancyService.Domain.Models;
+
+namespace VacancyService.Infrastructure.Repositories;
+
+public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVacancyIngestionRepository
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task StoreAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation)
+    {
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        await using var transaction = await connection.BeginTransactionAsync(cancellation);
+        // Lock the snapshot row across replicas until its vacancy/marker is committed.
+        var snapshotId = await connection.QuerySingleAsync<long>(new("""
+            INSERT INTO vacancy.vacancy_snapshots(external_id, direction, collected_at)
+            VALUES (@Snapshot, @Direction, @CollectedAt)
+            ON CONFLICT (external_id, direction) DO UPDATE
+              SET collected_at = LEAST(vacancy.vacancy_snapshots.collected_at, EXCLUDED.collected_at)
+            RETURNING id
+            """, new { message.Snapshot, Direction = direction, CollectedAt = message.CollectedAt.UtcDateTime },
+            transaction, cancellationToken: cancellation));
+
+        if (message.Type == "snapshot-completed")
+        {
+            var changed = await connection.ExecuteAsync(new("""
+                UPDATE vacancy.vacancy_snapshots SET expected_count=@ExpectedVacancies
+                WHERE id=@Id AND (expected_count IS NULL OR expected_count=@ExpectedVacancies)
+                """, new { Id = snapshotId, message.ExpectedVacancies }, transaction, cancellationToken: cancellation));
+            if (changed != 1) throw new ArgumentException("Повторный маркер среза содержит другое число вакансий.");
+        }
+        else
+        {
+            var sealedFull = await connection.ExecuteScalarAsync<bool>(new("""
+                SELECT s.expected_count IS NOT NULL
+                  AND s.expected_count <= (SELECT count(*) FROM vacancy.vacancies WHERE snapshot_id=s.id AND payload IS NOT NULL)
+                  AND NOT EXISTS (SELECT 1 FROM vacancy.vacancies WHERE snapshot_id=s.id AND external_id=@VacancyId AND payload IS NOT NULL)
+                FROM vacancy.vacancy_snapshots s WHERE s.id=@Id
+                """, new { Id = snapshotId, message.VacancyId }, transaction, cancellationToken: cancellation));
+            if (sealedFull) throw new ArgumentException("Завершённый срез уже содержит заявленное число вакансий.");
+            await connection.ExecuteAsync(new("""
+                INSERT INTO vacancy.vacancies(external_id, snapshot_id, direction_id, region_id,
+                  title, employer, work_format, experience, published_at, description, url, payload)
+                VALUES (@VacancyId, @SnapshotId, @DirectionId, @RegionId, @Title, @Employer,
+                  @WorkFormat, @Experience, @PublishedAt, @Description, @Url, CAST(@Payload AS jsonb))
+                ON CONFLICT (snapshot_id, external_id) WHERE payload IS NOT NULL DO NOTHING
+                """, new
+                {
+                    message.VacancyId, SnapshotId = snapshotId,
+                    DirectionId = long.TryParse(message.Directions?.FirstOrDefault(), out var role) ? (long?)role : null,
+                    RegionId = long.TryParse(message.Area, out var area) ? (long?)area : null,
+                    message.Title, message.Employer, message.WorkFormat, message.Experience,
+                    PublishedAt = message.PublishedAt?.UtcDateTime, message.Description, Url = message.Url ?? string.Empty,
+                    Payload = JsonSerializer.Serialize(message, Json)
+                }, transaction, cancellationToken: cancellation));
+        }
+        await transaction.CommitAsync(cancellation);
+    }
+
+    public async Task<SnapshotDocument?> LatestAsync(string direction, CancellationToken cancellation)
+    {
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        // The marker may arrive before another Kafka partition. Publish only after all distinct
+        // vacancies exist; read metadata and records in one MVCC snapshot.
+        var json = await connection.QuerySingleOrDefaultAsync<string>(new("""
+            SELECT jsonb_build_object('snapshotId', s.external_id, 'collectedAt', s.collected_at AT TIME ZONE 'UTC',
+              'vacancies', COALESCE((SELECT jsonb_agg(v.payload - 'description' - 'employer' ORDER BY v.external_id)
+                FROM vacancy.vacancies v WHERE v.snapshot_id=s.id AND v.payload IS NOT NULL), '[]'::jsonb))::text
+            FROM vacancy.vacancy_snapshots s
+            WHERE s.direction=@Direction AND s.external_id IS NOT NULL AND s.expected_count IS NOT NULL
+              AND s.expected_count=(SELECT count(*) FROM vacancy.vacancies v WHERE v.snapshot_id=s.id AND v.payload IS NOT NULL)
+            ORDER BY s.collected_at DESC, s.external_id DESC LIMIT 1
+            """, new { Direction = direction }, cancellationToken: cancellation));
+        if (json is null) return null;
+        var stored = JsonSerializer.Deserialize<StoredSnapshot>(json, Json)!;
+        return new SnapshotDocument(1, stored.SnapshotId, stored.CollectedAt, stored.Vacancies.Select(message =>
+            new SnapshotVacancy(message.VacancyId, direction, message.Title, message.Level,
+                string.IsNullOrWhiteSpace(message.Region) ? "Не указан" : message.Region, message.Remote,
+                message.Required, message.Desired,
+                message.Mentioned.Concat(message.StructureRecognized ? [] : message.KeySkills)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray(),
+                SafeUrl(message.Url), message.StructureRecognized)).ToArray());
+    }
+
+    public async Task<bool> IsReadyAsync(CancellationToken cancellation)
+    {
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        return await connection.ExecuteScalarAsync<bool>(new("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='vacancy' AND table_name='vacancies' AND column_name='payload')", cancellationToken: cancellation));
+    }
+
+    private static string? SafeUrl(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo) ? uri.AbsoluteUri : null;
+
+    private sealed record StoredSnapshot(string SnapshotId, DateTimeOffset CollectedAt, VacancyProcessedMessage[] Vacancies);
+}

@@ -20,20 +20,20 @@ public class VacancyProducer(IProducer<string, string> producer, string topic, I
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        if (string.IsNullOrWhiteSpace(message.VacancyId))
+        if (message.Type == "vacancy" && string.IsNullOrWhiteSpace(message.VacancyId))
             throw new ArgumentException("VacancyId не может быть пустым.", nameof(message));
         
-        if (string.IsNullOrWhiteSpace(message.VacancyJson))
+        if (message.Type == "vacancy" && string.IsNullOrWhiteSpace(message.VacancyJson))
             throw new ArgumentException("VacancyJson не может быть пустым.", nameof(message));
 
-        if (string.IsNullOrWhiteSpace(message.DetailsJson))
+        if (message.Type == "vacancy" && string.IsNullOrWhiteSpace(message.DetailsJson))
             throw new ArgumentException("DetailsJson не может быть пустым.", nameof(message));
 
         var serializedMessage = JsonSerializer.Serialize(message, JsonOptions);
 
         var kafkaMessage = new Message<string, string>
         {
-            Key = message.VacancyId,
+            Key = $"{message.Snapshot}:{message.Direction}:{message.VacancyId}",
             Value = serializedMessage,
             Timestamp = new Timestamp(DateTime.UtcNow, TimestampType.CreateTime),
             Headers = new Headers

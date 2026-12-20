@@ -11,6 +11,7 @@ public static class SourceValidation
 {
     private static readonly string[] Directions = ["analyst", "csharp", "qa"];
     private static readonly string[] Levels = ["all", "intern", "junior", "middle", "senior"];
+    private static readonly string[] VacancyLevels = ["unspecified", "intern", "junior", "middle", "senior"];
     public static bool Profile(PlanProfile? profile, Guid userId) => profile is not null && profile.UserId == userId && profile.Version >= 0 &&
         Directions.Contains(profile.Direction) && Levels.Contains(profile.Level) && profile.Skills is { Length: <= 10000 } && profile.Skills.All(Term) &&
         profile.Regions is { Length: <= 100 } && profile.Regions.All(Term);
@@ -22,7 +23,7 @@ public static class SourceValidation
     public static bool Snapshot(VacancySnapshot? snapshot) => snapshot is { SchemaVersion: 1, Vacancies.Length: <= 10000 } &&
         Term(snapshot.SnapshotId) && snapshot.CollectedAt > DateTimeOffset.UnixEpoch &&
         snapshot.Vacancies.All(job => job is not null && Term(job.Id) && !string.IsNullOrWhiteSpace(job.Title) && job.Title.Length <= 500 &&
-            Directions.Contains(job.Direction) && Levels.Contains(job.Level) && job.Level != "all" && Term(job.Region) &&
+            Directions.Contains(job.Direction) && VacancyLevels.Contains(job.Level) && Term(job.Region) &&
             job.Required is { Length: <= 64 } && job.Required.All(Term) && job.Desired is { Length: <= 64 } && job.Desired.All(Term) &&
             job.Mentioned is { Length: <= 64 } && job.Mentioned.All(Term) && (job.Url is null || job.Url.Length <= 2048)) &&
         snapshot.Vacancies.Select(job => job.Id).Distinct().Count() == snapshot.Vacancies.Length;

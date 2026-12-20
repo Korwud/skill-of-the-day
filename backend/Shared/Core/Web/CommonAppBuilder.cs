@@ -13,6 +13,8 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddControllers();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
+        builder.Services.AddAuthentication();
+        builder.Services.AddAuthorization();
         
         configureServices?.Invoke(builder.Services);
         

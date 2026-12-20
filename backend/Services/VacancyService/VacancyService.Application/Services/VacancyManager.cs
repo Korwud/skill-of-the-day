@@ -1,100 +1,47 @@
-
 using VacancyService.Application.Dto;
 using VacancyService.Application.Interfaces;
-using VacancyService.Domain.Models;
 
 namespace VacancyService.Application.Services;
 
-public class VacancyManager(
-    IVacancyRepository vacancyRepository,
-    IVacancySnapshotRepository vacancySnapshotRepository,
-    IVacancySkillRepository vacancySkillRepository)
+public sealed class VacancyManager(IVacancyIngestionRepository repository)
 {
-    private readonly Dictionary<Guid, long> _snapshots = new();
-    private readonly SemaphoreSlim _snapshotLock = new(1, 1);
-
-    private async Task<long> GetSnapshotId(VacancyProcessedMessage message, CancellationToken cancellationToken)
+    // Collector search directions are independent of HH professional role IDs.
+    private static readonly Dictionary<string, string> Directions = new(StringComparer.OrdinalIgnoreCase)
     {
-        await _snapshotLock.WaitAsync(cancellationToken);
+        ["analyst"] = "analyst", ["Системный аналитик"] = "analyst",
+        ["csharp"] = "csharp", ["C# разработчик"] = "csharp",
+        ["qa"] = "qa", ["Тестировщик"] = "qa"
+    };
 
-        try
+    public static bool IsDirection(string? direction) => direction is "analyst" or "csharp" or "qa";
+
+    public Task ProcessVacancy(VacancyProcessedMessage message, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (message.Snapshot == Guid.Empty || message.CollectedAt <= DateTimeOffset.UnixEpoch ||
+            message.Direction is null || !Directions.TryGetValue(message.Direction.Trim(), out var direction))
+            throw new ArgumentException("Не указаны корректные Snapshot, CollectedAt и Direction.");
+
+        if (message.Type == "snapshot-completed")
         {
-            if (_snapshots.TryGetValue(message.Snapshot, out var snapshotId))
-                return snapshotId;
-
-            snapshotId = await vacancySnapshotRepository.AddSnapshot(
-                new VacancySnapshot
-                {
-                    CollectedAt = message.CollectedAt.UtcDateTime
-                },
-                cancellationToken);
-
-            _snapshots[message.Snapshot] = snapshotId;
-
-            return snapshotId;
+            if (message.ExpectedVacancies is not (>= 0 and <= 10000))
+                throw new ArgumentException("ExpectedVacancies должен быть в диапазоне 0–10000.");
         }
-        finally
+        else if (message.Type == "vacancy")
         {
-            _snapshotLock.Release();
+            if (string.IsNullOrWhiteSpace(message.VacancyId) || message.VacancyId.Length > 255 ||
+                string.IsNullOrWhiteSpace(message.Title) || message.Title.Length > 500 ||
+                message.Level is not ("unspecified" or "intern" or "junior" or "middle" or "senior") ||
+                message.Region?.Length > 255 || message.Url?.Length > 2048 ||
+                !Terms(message.Required) || !Terms(message.Desired) || !Terms(message.Mentioned) ||
+                message.KeySkills is null || !Terms(message.KeySkills.ToArray()))
+                throw new ArgumentException("Некорректные поля обработанной вакансии.");
         }
+        else throw new ArgumentException("Неизвестный тип сообщения.");
+
+        return repository.StoreAsync(message, direction, cancellation);
     }
 
-    public async Task ProcessVacancy(VacancyProcessedMessage message, CancellationToken cancellationToken)
-    {
-        if (message.Snapshot == Guid.Empty)
-        {
-            throw new ArgumentException(
-                $"Не указан Snapshot для вакансии {message.VacancyId}");
-        }
-
-        if (message.Directions.Count == 0 ||
-            !long.TryParse(message.Directions[0], out var directionId))
-        {
-            throw new ArgumentException(
-                $"Некорректное направление вакансии {message.VacancyId}");
-        }
-
-        if (string.IsNullOrWhiteSpace(message.VacancyId))
-        {
-            throw new ArgumentException("Не указан VacancyId");
-        }
-
-        var snapshotId = await GetSnapshotId(message, cancellationToken);
-
-        long? regionId = long.TryParse(message.Area, out var parsedRegionId)
-            ? parsedRegionId
-            : null;
-
-        var vacancy = new Vacancy
-        {
-            ExternalId = message.VacancyId,
-            SnapshotId = snapshotId,
-            DirectionId = directionId,
-            RegionId = regionId,
-            Title = message.Title,
-            Employer = message.Employer,
-            WorkFormat = message.WorkFormat,
-            Experience = message.Experience,
-            PublishedAt = message.PublishedAt?.UtcDateTime,
-            Description = message.Description,
-            Url = message.Url
-        };
-
-        await vacancyRepository.AddVacancies(new List<Vacancy> { vacancy }, cancellationToken);
-
-        // TODO: После реализации SkillClient:
-        // 1. Получить ID навыков из message.KeySkills.
-        // 2. Создать VacancySkill для сохранённой вакансии.
-        // 3. Сохранить навыки через vacancySkillRepository.
-    }
-
-    public async Task<IEnumerable<Vacancy>> GetVacancies(CancellationToken cancellationToken)
-    {
-        return await vacancyRepository.GetVacancies(cancellationToken);
-    }
-
-    public async Task DeleteVacancies(CancellationToken cancellationToken)
-    {
-        await vacancyRepository.DeleteVacancies(cancellationToken);
-    }
+    private static bool Terms(string[]? terms) => terms is { Length: <= 64 } &&
+        terms.All(term => !string.IsNullOrWhiteSpace(term) && term.Length <= 255);
 }

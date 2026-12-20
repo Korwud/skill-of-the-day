@@ -9,6 +9,8 @@
 !auth-service/src/**
 !backend/
 !backend/Directory.Packages.props
+!backend/Shared/
+!backend/Shared/**
 !backend/Services/
 !backend/Services/AuthService/
 !backend/Services/AuthService/**
@@ -18,6 +20,12 @@
 !backend/Services/SkillService/**
 !backend/Services/RecommendationService/
 !backend/Services/RecommendationService/**
+!backend/Services/VacancyService/
+!backend/Services/VacancyService/**
+!backend/Services/VacancyCollectorService/
+!backend/Services/VacancyCollectorService/**
+!backend/Services/VacancyProcessingService/
+!backend/Services/VacancyProcessingService/**
 !observability/
 !observability/ServiceDefaults/
 !observability/ServiceDefaults/**
