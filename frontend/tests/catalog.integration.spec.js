@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { administrator, remove, sql } from "../../backend/Services/SkillService/tests/helpers.mjs";
-import { password } from "../../auth-service/tests/helpers.mjs";
+import { password } from "../../backend/Services/AuthService/tests/helpers.mjs";
 
 test.describe("Real SkillService JSON import", () => {
   test.skip(!process.env.SKILL_INTEGRATION, "Run with SKILL_INTEGRATION=1 against Docker Compose");

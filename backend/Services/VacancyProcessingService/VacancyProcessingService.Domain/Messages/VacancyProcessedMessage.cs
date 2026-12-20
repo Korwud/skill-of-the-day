@@ -2,6 +2,15 @@ namespace VacancyProcessingService.Domain.Messages;
 
 public class VacancyProcessedMessage
 {
+    public string Type { get; set; } = "vacancy";
+    public string Direction { get; set; } = string.Empty;
+    public int? ExpectedVacancies { get; set; }
+    public string? Region { get; set; }
+    public string Level { get; set; } = "unspecified";
+    public bool Remote { get; set; }
+    // HH key_skills carries no required/desired classification.
+    public bool StructureRecognized { get; set; }
+
     public Guid Snapshot { get; set; }
     
     public string VacancyId { get; set; } = string.Empty;

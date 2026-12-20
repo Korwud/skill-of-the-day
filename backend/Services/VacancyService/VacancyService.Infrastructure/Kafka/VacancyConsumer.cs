@@ -73,7 +73,7 @@ public class VacancyConsumer(
                 {
                     var message = JsonSerializer.Deserialize<VacancyProcessedMessage>(result.Message.Value, JsonOptions);
 
-                    if (message is null || string.IsNullOrWhiteSpace(message.VacancyId))
+                    if (message is null)
                     {
                         logger.LogWarning(
                             "Некорректное сообщение. Topic: {Topic}, Offset: {Offset}",
@@ -98,6 +98,11 @@ public class VacancyConsumer(
                         "Ошибка десериализации сообщения. Offset: {Offset}",
                         result.Offset);
 
+                    consumer.Commit(result);
+                }
+                catch (ArgumentException exception)
+                {
+                    logger.LogWarning(exception, "Некорректный контракт сообщения. Offset: {Offset}", result.Offset);
                     consumer.Commit(result);
                 }
                 catch (OperationCanceledException)

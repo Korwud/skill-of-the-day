@@ -38,7 +38,7 @@ public class VacancyConsumer(
             {
                 var message = JsonSerializer.Deserialize<VacancyRawMessage>(result.Message.Value, JsonOptions);
 
-                if (message is null || string.IsNullOrWhiteSpace(message.VacancyId))
+                if (message is null || (message.Type == "vacancy" && string.IsNullOrWhiteSpace(message.VacancyId)))
                 {
                     logger.LogWarning(
                         "Получено некорректное сообщение. Topic: {Topic}, Offset: {Offset}",

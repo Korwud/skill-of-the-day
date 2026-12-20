@@ -27,6 +27,7 @@ public class VacancyCollectionService(
             var result = new CollectionResult();
 
             var snapshot = Guid.NewGuid();
+            var collectedAt = DateTime.UtcNow;
 
             logger.LogInformation("Начало сбора вакансий.");
 
@@ -38,11 +39,23 @@ public class VacancyCollectionService(
                     "Начинаем сбор вакансий по направлению: {Profession}",
                     profession);
 
+                var publishedBefore = result.Published;
+                var failedBefore = result.Failed;
                 await CollectProfessionAsync(
                     profession,
                     result,
                     snapshot,
+                    collectedAt,
                     cancellationToken);
+
+                // Only a successful pass seals the slice. Failed detail downloads leave it
+                // incomplete; the reader continues serving the previous complete snapshot.
+                if (result.Failed == failedBefore)
+                    await vacancyProducer.ProduceAsync(new VacancyRawMessage
+                    {
+                        Type = "snapshot-completed", Snapshot = snapshot, Direction = profession,
+                        CollectedAt = collectedAt, ExpectedVacancies = result.Published - publishedBefore
+                    }, cancellationToken);
             }
 
             logger.LogInformation(
@@ -60,7 +73,7 @@ public class VacancyCollectionService(
         }
     }
 
-    private async Task CollectProfessionAsync(string profession, CollectionResult result, Guid snapshot, CancellationToken cancellationToken)
+    private async Task CollectProfessionAsync(string profession, CollectionResult result, Guid snapshot, DateTime collectedAt, CancellationToken cancellationToken)
     {
         var queryParams = new Dictionary<string, string?>
         {
@@ -71,6 +84,7 @@ public class VacancyCollectionService(
 
         var page = 0;
         var totalFound = 0;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         while (true)
         {
@@ -94,7 +108,10 @@ public class VacancyCollectionService(
             var vacancies = response.Data.Items?.ToList();
 
             if (vacancies is null || vacancies.Count == 0)
+            {
+                if (page * options.PageSize < totalFound) result.Failed++;
                 break;
+            }
 
             if (vacancies.Count != response.RawVacancies.Count)
                 throw new InvalidOperationException(
@@ -115,7 +132,13 @@ public class VacancyCollectionService(
                 var vacancy = vacancies[i];
                 var vacancyJson = response.RawVacancies[i];
 
-                if (!long.TryParse(vacancy.ExternalId, out var vacancyId))
+                if (!long.TryParse(vacancy.ExternalId, out var vacancyId) || vacancyId <= 0)
+                {
+                    result.Skipped++;
+                    result.Failed++;
+                    continue;
+                }
+                if (!seen.Add(vacancy.ExternalId))
                 {
                     result.Skipped++;
                     continue;
@@ -130,6 +153,7 @@ public class VacancyCollectionService(
                     if (detailsJson is null)
                     {
                         result.Skipped++;
+                        result.Failed++;
                         continue;
                     }
 
@@ -138,7 +162,7 @@ public class VacancyCollectionService(
                         Snapshot = snapshot,
                         VacancyId = vacancy.ExternalId,
                         Direction = profession,
-                        CollectedAt = DateTime.UtcNow,
+                        CollectedAt = collectedAt,
                         Source = "hh.ru",
                         VacancyJson = vacancyJson,
                         DetailsJson = detailsJson
@@ -201,9 +225,10 @@ public class VacancyCollectionService(
             throw new InvalidOperationException(
                 "Collector MaxParallelKafkaMessages должен быть больше нуля.");
 
-        if (options.Professions.Length == 0)
+        if (options.Professions is not { Length: > 0 } || options.Professions.Any(string.IsNullOrWhiteSpace) ||
+            options.Professions.Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Professions.Length)
             throw new InvalidOperationException(
-                "Не заданы направления сбора вакансий.");
+                "Укажите непустые уникальные направления сбора вакансий.");
 
         if (options.IntervalDays <= 0)
             throw new InvalidOperationException(

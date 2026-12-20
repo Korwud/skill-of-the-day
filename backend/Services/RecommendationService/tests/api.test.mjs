@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { account, Client, base, password } from "../../../../auth-service/tests/helpers.mjs";
+import { account, Client, base, password } from "../../AuthService/tests/helpers.mjs";
 
 const partial = { direction: "analyst", level: "all", regions: ["Москва", "Удалённая работа"], skills: ["Анализ требований", "Моделирование данных", "UML"], version: 0 };
 const remove = client => client.call("/account", { currentPassword: password }, { method: "DELETE", auth: true, expected: 204 });

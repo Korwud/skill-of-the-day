@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { account, password } from "../../auth-service/tests/helpers.mjs";
+import { account, password } from "../../backend/Services/AuthService/tests/helpers.mjs";
 
 test.describe("Real ProfileService through Gateway", () => {
   test.skip(!process.env.PROFILE_INTEGRATION, "Run with PROFILE_INTEGRATION=1 against Docker Compose");

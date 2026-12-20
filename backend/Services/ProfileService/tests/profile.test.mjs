@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { account, Client, base, password } from "../../../../auth-service/tests/helpers.mjs";
+import { account, Client, base, password } from "../../AuthService/tests/helpers.mjs";
 
 const project = fileURLToPath(new URL("../../../../", import.meta.url));
 const settings = { direction: "analyst", level: "junior", regions: ["Москва", "Удалённая работа"], skills: ["SQL", "UML"], version: 0 };

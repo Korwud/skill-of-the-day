@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // Build the service first. Invalid settings must fail before any network or DB access.
-const project = fileURLToPath(new URL("../src/AuthService/", import.meta.url));
+const project = fileURLToPath(new URL("../AuthService.Api/", import.meta.url));
 const assembly = fileURLToPath(
   new URL(
-    "../src/AuthService/bin/Debug/net10.0/AuthService.dll",
+    "../AuthService.Api/bin/Release/net10.0/AuthService.Api.dll",
     import.meta.url,
   ),
 );

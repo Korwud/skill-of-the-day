@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Client, account, password } from "../../auth-service/tests/helpers.mjs";
+import { Client, account, password } from "../../backend/Services/AuthService/tests/helpers.mjs";
 
 const dashboard = process.env.ASPIRE_TEST_ORIGIN || "http://127.0.0.1:18888";
 const value = (attributes, key) => attributes?.find(item => item.key === key)?.value?.stringValue;

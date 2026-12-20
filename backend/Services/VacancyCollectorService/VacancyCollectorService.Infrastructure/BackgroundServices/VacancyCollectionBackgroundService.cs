@@ -15,6 +15,11 @@ public class VacancyCollectionBackgroundService(
 {
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
+        if (!options.ScheduledCollection)
+        {
+            logger.LogInformation("Автоматический сбор отключён. Ручной запуск доступен через API.");
+            return;
+        }
         logger.LogInformation(
             "Фоновый сбор вакансий запущен. Интервал: {IntervalDays} дней.",
             options.IntervalDays);
