@@ -4,7 +4,7 @@ import {
   mailLink,
   password,
   Client,
-} from "../../auth-service/tests/helpers.mjs";
+} from "../../backend/Services/AuthService/tests/helpers.mjs";
 
 test.describe("Real auth-service through Nginx and API Gateway", () => {
   test.skip(

@@ -44,7 +44,7 @@ services:
   auth-service:
     build:
       context: .
-      dockerfile: auth-service/Dockerfile
+      dockerfile: backend/Services/AuthService/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__AuthDb: Host=auth-db;Database=skill_day_auth;Username=auth;GSS Encryption Mode=Disable

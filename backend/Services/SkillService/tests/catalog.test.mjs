@@ -2,7 +2,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { administrator, skills, remove, sql } from "./helpers.mjs";
-import { account, base } from "../../../../auth-service/tests/helpers.mjs";
+import { account, base } from "../../AuthService/tests/helpers.mjs";
 
 const prefix = "import-test-" + randomBytes(5).toString("hex");
 const definition = (suffix, extras = {}) => ({ code: `${prefix}-${suffix}`, name: `${prefix} ${suffix}`, synonyms: [], directions: ["analyst"], basicFor: [], ...extras });
@@ -55,6 +55,7 @@ test("Malformed values, unsupported fields and duplicates reject the whole file 
   for (const invalid of [
     { schemaVersion: 2, skills: [valid] }, { schemaVersion: 1, skills: [] }, { schemaVersion: 1, skills: null },
     document(null), document(valid, valid), document(definition("bad", { name: " " })),
+    ...["code", "name", "synonyms", "directions", "basicFor"].map(field => document(definition("null", { [field]: null }))),
     document(definition("bad", { synonyms: [null] })), document(definition("bad", { directions: ["unknown"] })),
     document(definition("bad", { basicFor: ["qa"] })), document(definition("bad", { code: "BAD code" })),
     document(definition("one", { synonyms: [" duplicate "] })),

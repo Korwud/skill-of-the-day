@@ -60,7 +60,7 @@ Nginx передаёт `/api` без изменений. Только Gateway у
 | GET | `/api/health/services` | Состояние каждого API, HTTP-код и время ответа |
 
 Полные тела, ответы и правила доступа описаны в
-[Auth Service](../auth-service/README.md). Для OpenAPI базовый URL клиента —
+[Auth Service](../backend/Services/AuthService/README.md). Для OpenAPI базовый URL клиента —
 `http://127.0.0.1:8080/api`, поскольку пути в документе начинаются с `/auth`.
 
 Gateway передаёт Bearer, Origin, cookies, Set-Cookie и ответы сервиса.
@@ -146,7 +146,7 @@ node --test api-gateway/tests/proxy.test.mjs
 смены пароля/email и удаления через Nginx → Gateway → Auth Service:
 
 ```sh
-node --test auth-service/tests/auth.test.mjs
+node --test backend/Services/AuthService/tests/auth.test.mjs
 ```
 
 Проверка в браузере:

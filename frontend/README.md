@@ -1,6 +1,6 @@
 # Фронтенд «Навык дня»
 
-Адаптивный React + Vite, отдельный Docker-контейнер с Nginx. Интерфейс основан на последних макетах `expressive-reviewed`. Регистрация, вход, письма и управление аккаунтом подключены к настоящему [Auth Service](../auth-service/README.md). Настройки и изученные навыки сохраняются через [ProfileService](../backend/Services/ProfileService/README.md). Расчёт roadmap выполняет RecommendationService; вакансии и публичная статистика пока демонстрационные.
+Адаптивный React + Vite, отдельный Docker-контейнер с Nginx. Интерфейс основан на последних макетах `expressive-reviewed`. Регистрация, вход, письма и управление аккаунтом подключены к настоящему [Auth Service](../backend/Services/AuthService/README.md). Настройки и изученные навыки сохраняются через [ProfileService](../backend/Services/ProfileService/README.md). Расчёт roadmap выполняет RecommendationService; вакансии и публичная статистика пока демонстрационные.
 
 ## Интерфейс после замечаний 20.11
 

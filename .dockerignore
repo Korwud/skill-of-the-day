@@ -10,6 +10,8 @@
 !backend/
 !backend/Directory.Packages.props
 !backend/Services/
+!backend/Services/AuthService/
+!backend/Services/AuthService/**
 !backend/Services/ProfileService/
 !backend/Services/ProfileService/**
 !backend/Services/SkillService/

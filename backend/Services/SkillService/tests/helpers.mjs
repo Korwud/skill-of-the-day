@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { account, password, base } from "../../../../auth-service/tests/helpers.mjs";
+import { account, password, base } from "../../AuthService/tests/helpers.mjs";
 
 export const project = fileURLToPath(new URL("../../../../", import.meta.url));
 export function sql(statement) {

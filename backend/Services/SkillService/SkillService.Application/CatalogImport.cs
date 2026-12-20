@@ -58,8 +58,13 @@ public static partial class CatalogImport
             for (var i = 0; i < document.Skills.Length; i++)
             {
                 var item = document.Skills[i]; var key = $"skills[{i}]";
+                if (item is null)
+                {
+                    Error(key, "Ожидается объект навыка.");
+                    continue;
+                }
                 
-                if (item.Code.Length == 0 || !CodePattern().IsMatch(item.Code) || !codes.Add(item.Code))
+                if (item.Code is null || !CodePattern().IsMatch(item.Code) || !codes.Add(item.Code))
                     Error(key + ".code", "Уникальный код: строчные латинские буквы, цифры и дефис, до 64 символов; первый символ — буква.");
                 
                 bool ValidTerm(string? term) => term is { Length: >= 1 and <= 255 } && term == term.Trim() && !term.Any(char.IsControl) && !string.IsNullOrWhiteSpace(term);
@@ -67,7 +72,7 @@ public static partial class CatalogImport
                 if (!ValidTerm(item.Name)) Error(key + ".name", "Название: от 1 до 255 символов, без крайних пробелов и управляющих символов.");
                 else if (!terms.Add(Normalize(item.Name))) Error(key + ".name", "Название или синоним повторяется в файле.");
                 
-                if (item.Synonyms.Length is 0 or > 50) Error(key + ".synonyms", "Нужен массив synonyms, не более 50 значений.");
+                if (item.Synonyms is null || item.Synonyms.Length > 50) Error(key + ".synonyms", "Нужен массив synonyms, не более 50 значений.");
                 else foreach (var term in item.Synonyms)
                 {
                     if (!ValidTerm(term)) Error(key + ".synonyms", "Синонимы: непустые строки до 255 символов, без крайних пробелов и управляющих символов.");
@@ -77,7 +82,7 @@ public static partial class CatalogImport
                 if (item.Directions is not { Length: >= 1 and <= 3 } || item.Directions.Any(value => !DirectionCodes.Contains(value)) || item.Directions.Distinct().Count() != item.Directions.Length)
                     Error(key + ".directions", "Укажите уникальные направления: analyst, csharp, qa; хотя бы одно.");
                 
-                if (item.BasicFor.Length == 0 || item.BasicFor.Length > 3 || item.BasicFor.Any(value => item.Directions.Length == 0 || !item.Directions.Contains(value)) || item.BasicFor.Distinct().Count() != item.BasicFor.Length)
+                if (item.BasicFor is null || item.BasicFor.Length > 3 || item.BasicFor.Any(value => item.Directions is null || !item.Directions.Contains(value)) || item.BasicFor.Distinct().Count() != item.BasicFor.Length)
                     Error(key + ".basicFor", "Массив basicFor должен содержать только уникальные значения из directions; [] означает специализированный навык.");
             }
         }

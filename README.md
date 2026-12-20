@@ -53,7 +53,7 @@ Compose запускает девять контейнеров, включая S
 
 Журналы, трассировки и HTTP-метрики Gateway, Auth Service, ProfileService, SkillService и RecommendationService доступны в Aspire Dashboard: http://127.0.0.1:18888. Один TraceId связывает запрос через сервисы. Инструкция показа и проверка — в [observability/README.md](observability/README.md).
 
-Маршруты и проверки шлюза — в [api-gateway/README.md](api-gateway/README.md). Контракт Auth API, миграции, настройка почты и администратора — в [auth-service/README.md](auth-service/README.md). Разработка интерфейса — в [frontend/README.md](frontend/README.md).
+Маршруты и проверки шлюза — в [api-gateway/README.md](api-gateway/README.md). Контракт Auth API, миграции, настройка почты и администратора — в [backend/Services/AuthService/README.md](backend/Services/AuthService/README.md). Разработка интерфейса — в [frontend/README.md](frontend/README.md).
 
 Полная документация проекта лежит в папке на Google Диске:
 
