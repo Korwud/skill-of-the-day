@@ -68,6 +68,11 @@ Swagger: http://127.0.0.1:8080/api/recommendations/swagger/index.html.
 Для цепочки сбора и хранения вакансий добавлен отдельный
 [`compose.vacancies.yaml`](compose.vacancies.yaml): Kafka, Collector, Processing и
 VacancyService с API завершённых срезов. Он переключает рекомендации на HTTP-источник.
+SkillService читает обработанные вакансии из Kafka и выдаёт реальные ID навыков
+через внутренний API. VacancyService сохраняет связи и категории одной транзакцией
+с вакансией; неизвестные термины попадают в накопитель SkillService.
+Контракт и обработка задержек — в
+[SkillService/VACANCY-INGESTION.md](backend/Services/SkillService/VACANCY-INGESTION.md).
 Обработчик классифицирует явные обязательные, желательные и упомянутые навыки
 по HTTP-справочнику правилами `rules-v1`. Неопределённые случаи исключаются из
 охвата. Обычный запуск сохраняет Demo. Контракт для бэкенда и границы правил — в

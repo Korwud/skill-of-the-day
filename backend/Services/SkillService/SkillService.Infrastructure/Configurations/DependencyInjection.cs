@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using SkillService.Application;
 using SkillService.Infrastructure.Migrations;
+using SkillService.Infrastructure.Kafka;
 
 namespace SkillService.Infrastructure.Configurations;
 
@@ -26,6 +27,9 @@ public static class DependencyInjection
         services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 
         services.AddScoped<ICatalogRepository, CatalogRepository>();
+        services.AddScoped<IVacancySkillsRepository, VacancySkillsRepository>();
+        if (configuration.GetValue("Kafka:Enabled", false))
+            services.AddHostedService<VacancySkillsConsumer>();
 
         services.AddFluentMigratorCore()
             .ConfigureRunner(runner => runner

@@ -112,6 +112,11 @@ app.Use(async (http, next) =>
         await Results.Problem(statusCode: 409, title: error.Message)
             .ExecuteAsync(http);
     }
+    catch (NpgsqlException error)
+    {
+        app.Logger.LogError(error, "Skill database unavailable");
+        await Results.Problem(statusCode: 503, title: "Хранилище навыков временно недоступно.").ExecuteAsync(http);
+    }
 });
 
 app.UseAuthentication();
@@ -125,11 +130,13 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken cancel
     {
         await using var conn = await db.OpenConnectionAsync(cancellation);
 
-        await using var command = new NpgsqlCommand("SELECT version FROM skill.catalog_state WHERE id=1", conn);
-
-        await command.ExecuteScalarAsync(cancellation);
-
-        return Results.Ok(new { status = "ready" });
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS(SELECT 1 FROM skill.catalog_state WHERE id=1)
+              AND to_regclass('skill.vacancy_ingestions') IS NOT NULL
+              AND to_regclass('skill.unrecognized_occurrences') IS NOT NULL
+            """, conn);
+        return await command.ExecuteScalarAsync(cancellation) is true
+            ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503);
     }
     catch (NpgsqlException)
     {
@@ -139,6 +146,18 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken cancel
 
 var skills = app.MapGroup("/skills")
     .WithTags("Skills");
+
+// Only service-to-service traffic on the private network. Gateway routes /skills, not /internal.
+app.MapPost("/internal/skills/vacancies/resolve", async (VacancySkillKey key,
+    IVacancySkillsRepository repository, CancellationToken cancellation) =>
+{
+    try { key.Validate(); }
+    catch (ArgumentException) { return Results.Problem(statusCode: 400, title: "Некорректный ключ вакансии."); }
+    var resolution = await repository.ResolveAsync(key, cancellation);
+    return resolution is null
+        ? Results.Problem(statusCode: 409, title: "Навыки этой вакансии ещё обрабатываются.")
+        : Results.Ok(resolution);
+}).Produces<VacancySkillResolution>().ProducesProblem(400).ProducesProblem(409).ProducesProblem(503);
 
 skills.MapGet("/catalog", async (ICatalogRepository repository, CancellationToken cancellation) =>
         Results.Ok(await repository.GetAsync(cancellation)))

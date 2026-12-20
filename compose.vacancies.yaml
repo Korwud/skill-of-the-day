@@ -1,6 +1,14 @@
 # Optional real-vacancy pipeline. See backend/Services/VacancyService/README.md.
 # docker compose -f compose.yaml -f compose.vacancies.yaml up -d --build
 services:
+  skill-service:
+    environment:
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: kafka:9092
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
   kafka:
     image: apache/kafka:4.1.1
     environment:
@@ -47,6 +55,7 @@ services:
       Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
       Vacancy__AutoMigrate: "true"
       Kafka__BootstrapServers: kafka:9092
+      Skills__Address: http://skill-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     ports:
@@ -58,6 +67,8 @@ services:
         condition: service_completed_successfully
       aspire-dashboard:
         condition: service_started
+      skill-service:
+        condition: service_healthy
     restart: unless-stopped
 
   vacancy-processing-service:

@@ -86,9 +86,11 @@ UUID сбора, направление и даты. Добавлены:
 фрагментов; это не подтверждённые канонические навыки. Метаданные сохраняются
 во внутреннем JSON payload VacancyService, в публичный контракт среза не включаются.
 
-Чтение Kafka в SkillService, запись/сопоставление навыков в его БД, API получения
-числовых ID и заполнение `vacancy_skills` остаются отдельной задачей бэкендера.
-Этот классификатор выдаёт канонические **коды**, а не выдуманные ID БД.
+SkillService читает этот топик независимой consumer group, сопоставляет коды с
+числовыми ID и сохраняет неизвестные термины в накопитель. VacancyService получает
+ID через внутренний HTTP API и заполняет `vacancy_skills`. Контракт и поведение
+при задержках — в [SkillService/VACANCY-INGESTION.md](../SkillService/VACANCY-INGESTION.md).
+Классификатор по-прежнему выдаёт канонические коды; ID принадлежат SkillService.
 
 ## Справочник и сбои
 
@@ -115,12 +117,13 @@ UUID сбора, направление и даты. Добавлены:
 dotnet run --project backend/Services/VacancyProcessingService/tests/ClassificationTests/ClassificationTests.csproj -c Release
 dotnet build backend/Services/VacancyService/VacancyService.Api/VacancyService.Api.csproj -c Release
 dotnet build backend/Services/VacancyService/tests/Integration/Integration.csproj -c Release
+dotnet build backend/Services/SkillService/tests/Ingestion/Ingestion.csproj -c Release
 node --test backend/Services/VacancyService/tests/snapshot.test.mjs
 node --test backend/Services/VacancyService/tests/pipeline.test.mjs
 ```
 
 Отдельные проверки покрывают русские/английские формулировки, Unicode, синонимы,
 похожие названия, HTML, отрицания, альтернативы, неизвестные требования и сбои
-кэша. Сквозной тест использует настоящие Kafka/PostgreSQL и тестовый HTTP-сервер
-вместо hh.ru и справочника; проверяет классифицированные данные, неопределённые
-случаи, временный отказ справочника и повторное чтение Kafka без дублей.
+кэша. Сквозной тест использует настоящие Kafka, SkillService и раздельные
+PostgreSQL; только hh.ru заменён тестовым HTTP-сервером. Проверяет категории,
+задержку выдачи ID, неизвестные термины и повторное чтение Kafka без дублей.

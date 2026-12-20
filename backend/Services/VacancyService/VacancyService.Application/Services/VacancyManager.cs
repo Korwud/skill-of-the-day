@@ -3,7 +3,7 @@ using VacancyService.Application.Interfaces;
 
 namespace VacancyService.Application.Services;
 
-public sealed class VacancyManager(IVacancyIngestionRepository repository)
+public sealed class VacancyManager(IVacancyIngestionRepository repository, IVacancySkillResolver skills)
 {
     // Collector search directions are independent of HH professional role IDs.
     private static readonly Dictionary<string, string> Directions = new(StringComparer.OrdinalIgnoreCase)
@@ -15,7 +15,7 @@ public sealed class VacancyManager(IVacancyIngestionRepository repository)
 
     public static bool IsDirection(string? direction) => direction is "analyst" or "csharp" or "qa";
 
-    public Task ProcessVacancy(VacancyProcessedMessage message, CancellationToken cancellation)
+    public async Task ProcessVacancy(VacancyProcessedMessage message, CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Snapshot == Guid.Empty || message.CollectedAt <= DateTimeOffset.UnixEpoch ||
@@ -39,7 +39,9 @@ public sealed class VacancyManager(IVacancyIngestionRepository repository)
         }
         else throw new ArgumentException("Неизвестный тип сообщения.");
 
-        return repository.StoreAsync(message, direction, cancellation);
+        var resolved = message.Type == "vacancy"
+            ? await skills.ResolveAsync(message, direction, cancellation) : [];
+        await repository.StoreAsync(message, direction, resolved, cancellation);
     }
 
     private static bool Terms(string[]? terms) => terms is { Length: <= 64 } &&

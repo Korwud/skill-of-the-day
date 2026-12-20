@@ -47,6 +47,8 @@ before(async () => {
     const connection = `Host=127.0.0.1;Port=${port};Database=${database};Username=postgres;Password=${password};Timeout=2;Command Timeout=3`;
     env = { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ConnectionStrings__DefaultConnection: connection,
       Kafka__Enabled: 'false', VACANCY_TEST_CONNECTION: connection, Logging__LogLevel__Default: 'Warning' };
+    const skillChecks = await run('dotnet', ['backend/Services/SkillService/tests/Ingestion/bin/Release/net10.0/Ingestion.dll'], { env });
+    console.log(skillChecks.stdout.trim());
     const output = await run('dotnet', ['backend/Services/VacancyService/tests/Integration/bin/Release/net10.0/Integration.dll'], { env });
     console.log(output.stdout.trim());
     await start();
