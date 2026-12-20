@@ -1,6 +1,0 @@
-**/bin
-**/obj
-tests
-scripts
-.env
-.env.*
