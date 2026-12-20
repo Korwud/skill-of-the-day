@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -32,10 +31,7 @@ public static partial class CatalogImport
         return JsonSerializer.Deserialize<CatalogDocument>(stream, Json)!;
     }
 
-    private static string Normalize(string value) => Whitespace().Replace(value.Normalize(NormalizationForm.FormKC).Trim(), " ").ToUpperInvariant();
-    
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
+    private static string Normalize(string value) => SkillTerms.Normalize(value);
     
     [GeneratedRegex("^[a-z][a-z0-9-]{0,63}$")]
     private static partial Regex CodePattern();
@@ -111,10 +107,11 @@ public static partial class CatalogImport
 
         foreach (var item in merged.Values)
         {
-            foreach (var term in item.Synonyms.Prepend(item.Name)) 
+            foreach (var term in item.Synonyms.Prepend(item.Name).Prepend(item.Code))
             {
-                if (!owners.TryAdd(Normalize(term), item.Code))
+                if (owners.TryGetValue(Normalize(term), out var owner) && owner != item.Code)
                     throw new CatalogConflictException($"Название или синоним «{term}» уже используется. Устраните дублирование.");
+                owners[Normalize(term)] = item.Code;
             }
         }
 

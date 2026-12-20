@@ -11,7 +11,7 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task StoreAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation)
+    public async Task StoreAsync(VacancyProcessedMessage message, string direction, ResolvedVacancySkill[] skills, CancellationToken cancellation)
     {
         await using var connection = await database.OpenConnectionAsync(cancellation);
         await using var transaction = await connection.BeginTransactionAsync(cancellation);
@@ -42,12 +42,16 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
                 FROM vacancy.vacancy_snapshots s WHERE s.id=@Id
                 """, new { Id = snapshotId, message.VacancyId }, transaction, cancellationToken: cancellation));
             if (sealedFull) throw new ArgumentException("Завершённый срез уже содержит заявленное число вакансий.");
-            await connection.ExecuteAsync(new("""
+            var vacancyId = await connection.QuerySingleOrDefaultAsync<long?>(new("""
                 INSERT INTO vacancy.vacancies(external_id, snapshot_id, direction_id, region_id,
-                  title, employer, work_format, experience, published_at, description, url, payload)
+                  title, employer, work_format, experience, published_at, description, url, payload, skills_resolved)
                 VALUES (@VacancyId, @SnapshotId, @DirectionId, @RegionId, @Title, @Employer,
-                  @WorkFormat, @Experience, @PublishedAt, @Description, @Url, CAST(@Payload AS jsonb))
-                ON CONFLICT (snapshot_id, external_id) WHERE payload IS NOT NULL DO NOTHING
+                  @WorkFormat, @Experience, @PublishedAt, @Description, @Url, CAST(@Payload AS jsonb), true)
+                ON CONFLICT (snapshot_id, external_id) WHERE payload IS NOT NULL DO UPDATE
+                  SET skills_resolved=true
+                  WHERE NOT vacancy.vacancies.skills_resolved
+                    AND vacancy.vacancies.payload=EXCLUDED.payload
+                RETURNING id
                 """, new
                 {
                     message.VacancyId, SnapshotId = snapshotId,
@@ -57,6 +61,19 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
                     PublishedAt = message.PublishedAt?.UtcDateTime, message.Description, Url = message.Url ?? string.Empty,
                     Payload = JsonSerializer.Serialize(message, Json)
                 }, transaction, cancellationToken: cancellation));
+            // Same transaction as the vacancy: consumers never observe a record without its links.
+            // Replayed events leave the first persisted snapshot and its categories unchanged.
+            if (vacancyId is { } id)
+            {
+                await connection.ExecuteAsync(new("DELETE FROM vacancy.vacancy_skills WHERE vacancy_id=@Id",
+                    new { Id = id }, transaction, cancellationToken: cancellation));
+                if (skills.Length > 0)
+                    await connection.ExecuteAsync(new("""
+                        INSERT INTO vacancy.vacancy_skills(vacancy_id, skill_id, category)
+                        VALUES (@VacancyId, @SkillId, @Category)
+                        """, skills.Select(skill => new { VacancyId = id, SkillId = skill.Id, skill.Category }),
+                        transaction, cancellationToken: cancellation));
+            }
         }
         await transaction.CommitAsync(cancellation);
     }
@@ -89,7 +106,7 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
     public async Task<bool> IsReadyAsync(CancellationToken cancellation)
     {
         await using var connection = await database.OpenConnectionAsync(cancellation);
-        return await connection.ExecuteScalarAsync<bool>(new("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='vacancy' AND table_name='vacancies' AND column_name='payload')", cancellationToken: cancellation));
+        return await connection.ExecuteScalarAsync<bool>(new("SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='vacancy' AND table_name='vacancies' AND column_name IN ('payload', 'skills_resolved')", cancellationToken: cancellation));
     }
 
     private static string? SafeUrl(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&

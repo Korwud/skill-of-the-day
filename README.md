@@ -62,12 +62,20 @@ Compose запускает девять контейнеров, включая S
 Личный план подключён к [RecommendationService](backend/Services/RecommendationService/README.md).
 Swagger: http://127.0.0.1:8080/api/recommendations/swagger/index.html.
 Профиль и навыки настоящие; локальный источник вакансий явно помечен Demo.
-Подключение к реальным распознанным требованиям VacancyService ещё предстоит.
+Режим реального источника включается отдельным Compose-файлом ниже; качество
+распознавания на реальном корпусе hh.ru ещё требуется проверить.
 
 Для цепочки сбора и хранения вакансий добавлен отдельный
 [`compose.vacancies.yaml`](compose.vacancies.yaml): Kafka, Collector, Processing и
 VacancyService с API завершённых срезов. Он переключает рекомендации на HTTP-источник.
-Классификатор требований пока не реализован: текущие HH-теги сохраняются как
-упоминания, такие вакансии исключены из охвата. Обычный запуск сохраняет Demo.
+SkillService читает обработанные вакансии из Kafka и выдаёт реальные ID навыков
+через внутренний API. VacancyService сохраняет связи и категории одной транзакцией
+с вакансией; неизвестные термины попадают в накопитель SkillService.
+Контракт и обработка задержек — в
+[SkillService/VACANCY-INGESTION.md](backend/Services/SkillService/VACANCY-INGESTION.md).
+Обработчик классифицирует явные обязательные, желательные и упомянутые навыки
+по HTTP-справочнику правилами `rules-v1`. Неопределённые случаи исключаются из
+охвата. Обычный запуск сохраняет Demo. Контракт для бэкенда и границы правил — в
+[VacancyProcessingService/README.md](backend/Services/VacancyProcessingService/README.md).
 Запуск, ограничения и интеграционные проверки — в
 [VacancyService/README.md](backend/Services/VacancyService/README.md).

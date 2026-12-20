@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
 using VacancyService.Application.Dto;
 using VacancyService.Application.Services;
+using VacancyService.Application.Interfaces;
 
 namespace VacancyService.Infrastructure.Kafka;
 
@@ -83,7 +84,20 @@ public class VacancyConsumer(
                         continue;
                     }
 
-                    await vacancyManager.ProcessVacancy(message, stoppingToken);
+                    for (var attempt = 0; ; attempt++)
+                    {
+                        try
+                        {
+                            await vacancyManager.ProcessVacancy(message, stoppingToken);
+                            break;
+                        }
+                        catch (SkillsNotReadyException) when (attempt < 10)
+                        {
+                            logger.LogInformation("Ожидание ID навыков. Snapshot {Snapshot}, Vacancy {VacancyId}, Attempt {Attempt}",
+                                message.Snapshot, message.VacancyId, attempt + 1);
+                            await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+                        }
+                    }
 
                     consumer.Commit(result);
 

@@ -5,7 +5,7 @@ namespace VacancyService.Application.Interfaces;
 
 public interface IVacancyIngestionRepository
 {
-    Task StoreAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation);
+    Task StoreAsync(VacancyProcessedMessage message, string direction, ResolvedVacancySkill[] skills, CancellationToken cancellation);
     Task<SnapshotDocument?> LatestAsync(string direction, CancellationToken cancellation);
     Task<bool> IsReadyAsync(CancellationToken cancellation);
 }

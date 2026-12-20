@@ -12,6 +12,11 @@ public class VacancyProcessedMessage
     public string[] Required { get; set; } = [];
     public string[] Desired { get; set; } = [];
     public string[] Mentioned { get; set; } = [];
+    // Classification metadata stays in the internal payload; it is not employer text for the UI.
+    public long? CatalogVersion { get; set; }
+    public string? ClassifierVersion { get; set; }
+    public string[] ClassificationIssues { get; set; } = [];
+    public string[] UnrecognizedTerms { get; set; } = [];
 
     public Guid Snapshot { get; set; }
     public string VacancyId { get; set; } = string.Empty;

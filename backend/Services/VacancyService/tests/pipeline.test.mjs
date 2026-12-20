@@ -12,8 +12,13 @@ import { fileURLToPath } from 'node:url';
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const run = (args, timeout = 180000) => exec('docker', args, { cwd: root, timeout, maxBuffer: 4_000_000 });
+const messages = output => output.split('\n').map(line => {
+  const separator = line.indexOf('| ');
+  try { return line.slice(0, separator + 2) + JSON.parse(line.slice(separator + 2)).Message; }
+  catch { return line; }
+}).join('\n');
 
-test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka replay is idempotent', { timeout: 300000 }, async () => {
+test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy links in separate databases; replay is idempotent', { timeout: 360000 }, async () => {
   const project = 'skill-day-vacancy-pipeline-test-' + randomUUID().slice(0, 8);
   const folder = await mkdtemp(join(tmpdir(), project));
   const file = join(folder, 'compose.json');
@@ -21,11 +26,14 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
   const hh = createServer((request, response) => {
     response.setHeader('content-type', 'application/json');
     const url = new URL(request.url, 'http://localhost');
-    if (url.pathname === '/vacancies') return response.end(JSON.stringify({ found: 1, items: [{ id: '123',
+    if (url.pathname === '/vacancies') return response.end(JSON.stringify({ found: 2, items: ['123', '124'].map(id => ({ id,
       name: url.searchParams.get('text'), area: { id: '1', name: 'Москва' },
-      alternate_url: 'https://hh.ru/vacancy/123', work_format: [{ id: 'REMOTE', name: 'Удалённо' }] }] }));
+      alternate_url: 'https://hh.ru/vacancy/' + id, work_format: [{ id: 'REMOTE', name: 'Удалённо' }] })) }));
     if (url.pathname === '/vacancies/123') return response.end(JSON.stringify({
-      description: '<p>PRIVATE TEST VACANCY TEXT</p>', key_skills: [{ name: 'SQL' }, { name: 'Git' }] }));
+      description: '<h3>Требования</h3><p>Знание Structured Query Language</p><h3>Будет плюсом</h3><p>Git</p><h3>Условия</h3><p>PRIVATE TEST VACANCY TEXT</p>',
+      key_skills: [{ name: 'SQL' }, { name: 'Git' }] }));
+    if (url.pathname === '/vacancies/124') return response.end(JSON.stringify({
+      description: '<h3>Требования</h3><p>SQL или Git</p>', key_skills: [{ name: 'SQL' }, { name: 'Git' }, { name: 'New Technology' }] }));
     response.writeHead(404); response.end('{}');
   });
   const compose = (...args) => run(['compose', '-p', project, '-f', file, ...args]);
@@ -33,7 +41,7 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
   try {
     await new Promise(resolve => hh.listen(0, '0.0.0.0', resolve));
     const config = JSON.parse((await run(['compose', '-f', 'compose.yaml', '-f', 'compose.vacancies.yaml', 'config', '--format', 'json'])).stdout);
-    const names = ['kafka', 'kafka-init', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service'];
+    const names = ['kafka', 'kafka-init', 'skill-service', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service'];
     const services = Object.fromEntries(names.map(name => {
       const { networks, restart, ports, ...service } = config.services[name];
       if (service.build) service.image = 'skill-day-' + name + ':latest';
@@ -42,12 +50,24 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
     services.kafka.volumes = [{ type: 'volume', source: 'test-kafka-data', target: '/var/lib/kafka/data' }];
     services['test-db'] = { image: 'postgres:17-alpine', environment: { POSTGRES_PASSWORD: password, POSTGRES_DB: 'vacancy_pipeline_test' },
       healthcheck: { test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d vacancy_pipeline_test'], interval: '1s', timeout: '3s', retries: 30 } };
+    services['test-skill-db'] = { image: 'postgres:17-alpine', environment: { POSTGRES_PASSWORD: password, POSTGRES_DB: 'skill_pipeline_test' },
+      healthcheck: { test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d skill_pipeline_test'], interval: '1s', timeout: '3s', retries: 30 } };
+    const skills = services['skill-service'];
+    skills.environment.ConnectionStrings__SkillDb = 'Host=test-skill-db;Database=skill_pipeline_test;Username=postgres';
+    skills.environment.Database__Password = password;
+    skills.environment.Kafka__Enabled = 'false'; // HTTP is ready, but the independent Kafka consumer is delayed.
+    delete skills.environment.OTEL_EXPORTER_OTLP_ENDPOINT;
+    skills.depends_on = { 'test-skill-db': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' } };
+    skills.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
     const storage = services['vacancy-service'];
     storage.environment.ConnectionStrings__DefaultConnection = 'Host=test-db;Database=vacancy_pipeline_test;Username=postgres';
     storage.environment.Database__Password = password;
     delete storage.environment.OTEL_EXPORTER_OTLP_ENDPOINT;
-    storage.depends_on = { 'test-db': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' } };
+    storage.depends_on = { 'test-db': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' },
+      'skill-service': { condition: 'service_healthy' } };
     storage.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
+    const processing = services['vacancy-processing-service'];
+    processing.environment.Skills__CacheSeconds = '0';
     const collector = services['vacancy-collector-service'];
     collector.environment.Hh__BaseUrl = `http://host.docker.internal:${hh.address().port}/`;
     collector.environment.Hh__Authorization = '';
@@ -62,6 +82,12 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
       const port = (await compose('port', service, '8080')).stdout.trim(); return 'http://' + port;
     }
     let api = await address('vacancy-service'); const collect = await address('vacancy-collector-service');
+    const sql = async (service, db, statement) => (await compose('exec', '-T', service, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db, '-At', '-c', statement)).stdout.trim();
+    await sql('test-skill-db', 'skill_pipeline_test', "INSERT INTO skill.skill_synonyms(skill_id,synonym) SELECT id,'Structured Query Language' FROM skill.skills WHERE code='sql'; UPDATE skill.catalog_state SET version=2;");
+    const resolve = async (key) => fetch(await address('skill-service') + '/internal/skills/vacancies/resolve', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(key) });
+    assert.equal((await resolve({ snapshot: randomUUID(), direction: 'analyst', vacancyId: '123' })).status, 409);
+    assert.equal((await resolve({ snapshot: randomUUID(), direction: 'bad', vacancyId: '123' })).status, 400);
     assert.equal((await fetch(api + '/vacancies/snapshots/latest?direction=analyst')).status, 503);
     let response;
     for (let attempt = 0; attempt < 50; attempt++) {
@@ -69,7 +95,19 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
       catch { await new Promise(resolve => setTimeout(resolve, 100)); }
     }
     assert.ok(response); assert.equal(response.status, 200);
-    const result = await response.json(); assert.equal(result.published, 3); assert.equal(result.failed, 0);
+    const result = await response.json(); assert.equal(result.published, 6); assert.equal(result.failed, 0);
+    let waiting = false;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      if (messages((await compose('logs', '--tail', '100', 'vacancy-service')).stdout).includes('Ожидание ID навыков')) { waiting = true; break; }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(waiting, 'storage retries while the independent skill consumer has not processed the event');
+    assert.equal((await fetch(api + '/vacancies/snapshots/latest?direction=analyst')).status, 503,
+      'pending skill IDs cannot be replaced with a completed snapshot');
+    assert.equal(await sql('test-db', 'vacancy_pipeline_test', 'SELECT count(*) FROM vacancy.vacancies'), '0');
+    skills.environment.Kafka__Enabled = 'true';
+    await writeFile(file, JSON.stringify({ services, volumes: { 'test-kafka-data': {} } }));
+    await compose('up', '-d', '--no-deps', '--wait', '--wait-timeout', '60', 'skill-service');
     async function snapshot(direction) {
       for (let attempt = 0; attempt < 200; attempt++) {
         const answer = await fetch(api + '/vacancies/snapshots/latest?direction=' + direction);
@@ -81,37 +119,60 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
     const snapshots = await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot));
     assert.equal(new Set(snapshots.map(value => value.snapshotId)).size, 1);
     for (const [index, document] of snapshots.entries()) {
-      assert.equal(document.vacancies.length, 1);
+      assert.equal(document.vacancies.length, 2);
       assert.equal(document.vacancies[0].direction, ['analyst', 'csharp', 'qa'][index]);
       assert.equal(document.vacancies[0].region, 'Москва'); assert.equal(document.vacancies[0].remote, true);
-      assert.equal(document.vacancies[0].structureRecognized, false);
-      assert.deepEqual(document.vacancies[0].required, []); assert.deepEqual(document.vacancies[0].mentioned, ['SQL', 'Git']);
+      assert.equal(document.vacancies[0].structureRecognized, true);
+      assert.deepEqual(document.vacancies[0].required, ['sql']); assert.deepEqual(document.vacancies[0].desired, ['git']);
+      assert.deepEqual(document.vacancies[0].mentioned, []);
+      assert.equal(document.vacancies[1].structureRecognized, false);
       assert.ok(!JSON.stringify(document).includes('PRIVATE TEST'));
     }
-    await compose('stop', 'vacancy-service');
-    await compose('exec', '-T', 'kafka', '/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:9092',
-      '--group', 'vacancy-storage-service', '--topic', 'vacancies.processed', '--reset-offsets', '--to-earliest', '--execute');
-    await compose('up', '-d', '--wait', '--wait-timeout', '60', 'vacancy-service');
+    const metadata = (await compose('exec', '-T', 'test-db', 'psql', '-U', 'postgres', '-d', 'vacancy_pipeline_test', '-At', '-c',
+      "SELECT payload->>'catalogVersion', payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' LIMIT 1")).stdout.trim();
+    assert.equal(metadata, '2|rules-v1');
+    const key = { snapshot: snapshots[0].snapshotId, direction: 'analyst', vacancyId: '123' };
+    const resolved = await resolve(key); assert.equal(resolved.status, 200);
+    const mapping = await resolved.json();
+    assert.deepEqual(mapping.skills.map(({ code, category }) => [code, category]), [['git', 'desired'], ['sql', 'required']]);
+    const links = await sql('test-db', 'vacancy_pipeline_test', "SELECT json_agg(json_build_object('id',vs.skill_id,'category',vs.category) ORDER BY vs.skill_id)::text FROM vacancy.vacancy_skills vs JOIN vacancy.vacancies v ON vs.vacancy_id=v.id JOIN vacancy.vacancy_snapshots s ON s.id=v.snapshot_id WHERE v.external_id='123' AND s.direction='analyst'");
+    assert.deepEqual(JSON.parse(links), mapping.skills.map(({ id, category }) => ({ id, category })).sort((a,b) => a.id-b.id));
+    const counts = async () => [
+      await sql('test-db', 'vacancy_pipeline_test', 'SELECT (SELECT count(*) FROM vacancy.vacancies),(SELECT count(*) FROM vacancy.vacancy_skills)'),
+      await sql('test-skill-db', 'skill_pipeline_test', 'SELECT (SELECT count(*) FROM skill.vacancy_ingestions),(SELECT count(*) FROM skill.unrecognized_terms),(SELECT count(*) FROM skill.unrecognized_occurrences),(SELECT count(*) FROM skill.skills)')
+    ];
+    // Unknown candidates include the raw HH tag and the unresolved connector from "SQL или Git".
+    // Neither candidate is automatically promoted to a canonical skill.
+    assert.deepEqual(JSON.parse(await sql('test-skill-db', 'skill_pipeline_test',
+      'SELECT json_agg(normalized ORDER BY normalized)::text FROM skill.unrecognized_terms')),
+      ['NEW TECHNOLOGY', 'ИЛИ']);
+    assert.deepEqual(await counts(), ['6|12', '6|2|6|18']);
+    // Both consumers can restart and replay the same partitions independently.
+    await compose('stop', 'vacancy-service', 'skill-service');
+    for (const group of ['vacancy-storage-service', 'skill-vacancy-ingestion'])
+      await compose('exec', '-T', 'kafka', '/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:9092',
+        '--group', group, '--topic', 'vacancies.processed', '--reset-offsets', '--to-earliest', '--execute');
+    await compose('up', '-d', '--wait', '--wait-timeout', '60', 'skill-service', 'vacancy-service');
     api = await address('vacancy-service'); // Docker may assign a new ephemeral host port on start.
     // Let the replay pass through all partitions, then assert the durable result is unchanged.
-    let replayed = false;
-    for (let attempt = 0; attempt < 100; attempt++) {
+    for (const group of ['vacancy-storage-service', 'skill-vacancy-ingestion']) {
+      let replayed = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
       const progress = (await compose('exec', '-T', 'kafka', '/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:9092',
-        '--group', 'vacancy-storage-service', '--describe')).stdout;
-      const lines = progress.split('\n').filter(line => /^vacancy-storage-service\s/.test(line));
+        '--group', group, '--describe')).stdout;
+      const lines = progress.split('\n').filter(line => line.startsWith(group + ' '));
       if (lines.length === 3 && lines.every(line => line.trim().split(/\s+/)[5] === '0')) { replayed = true; break; }
       await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      assert.ok(replayed, group + ' caught up after replay');
     }
-    assert.ok(replayed, 'Kafka consumer caught up after replay');
     assert.deepEqual(await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot)), snapshots);
+    assert.deepEqual(await counts(), ['6|12', '6|2|6|18']);
+    assert.deepEqual(await (await resolve(key)).json(), mapping);
   } catch (error) {
     if (created) {
-      const report = await compose('logs', '--tail', '30', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service').catch(() => null);
-      if (report) console.error(report.stdout.split('\n').map(line => {
-        const separator = line.indexOf('| ');
-        try { return line.slice(0, separator + 2) + JSON.parse(line.slice(separator + 2)).Message; }
-        catch { return line; }
-      }).join('\n'));
+      const report = await compose('logs', '--tail', '30', 'skill-service', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service').catch(() => null);
+      if (report) console.error(messages(report.stdout));
     }
     throw error;
   } finally {

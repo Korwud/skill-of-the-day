@@ -7,18 +7,23 @@
 
 Сохраняются обработанные данные, теги навыков, направление поиска, регион,
 удалённая работа и UUID сбора. Связь со срезом хранится в PostgreSQL, а не в памяти.
-Вакансия и срез записываются одной транзакцией. Повторы Kafka не создают дубли.
+Вакансия, срез и связи `vacancy_skills` записываются одной транзакцией. Числовые ID
+подготавливает Kafka-обработчик SkillService; VacancyService получает их через
+внутренний HTTP API, ожидая готовности. Повторы Kafka не создают дубли.
+Подробный контракт — [SkillService/VACANCY-INGESTION.md](../SkillService/VACANCY-INGESTION.md).
 
 HTTP-контракт совместим с `HttpVacancySource` RecommendationService. Алгоритм
 рекомендаций уже нормализует коды, названия и синонимы через каталог SkillService.
 Прямой зависимости от проектов или таблиц SkillService у VacancyService нет.
 
-**Классификатор обязательных/желательных/упомянутых требований ещё требуется
-реализовать.** HH `key_skills` не содержит этой классификации. Обработчик передаёт
-`structureRecognized: false`, теги доступны как `mentioned`. RecommendationService
-исключает такие записи из охвата и рекомендаций. Пустой план в этом случае не
-означает отсутствие требований у работодателя. Поля `required`, `desired`,
-`mentioned`, `structureRecognized` подготовлены для результата классификатора.
+VacancyProcessingService классифицирует требования правилами `rules-v1`, используя
+названия и синонимы из HTTP-справочника SkillService. Явные распознанные требования
+передаются как канонические коды в `required`, `desired`, `mentioned`.
+HH `key_skills` сами по себе не считаются обязательными требованиями. Сложные и
+неразобранные случаи имеют `structureRecognized: false` и исключаются из охвата.
+Пустой план не означает отсутствие требований у работодателя.
+Правила, ограничения и контракт для бэкенда — в
+[VacancyProcessingService/README.md](../VacancyProcessingService/README.md).
 
 Обычный `compose.yaml` сохраняет демонстрационный источник. Реальный источник
 включается отдельным Compose-файлом. При его ошибке подмены на Demo нет.
@@ -49,7 +54,7 @@ docker compose -f compose.yaml -f compose.vacancies.yaml up -d --build
 Вернуть демонстрационный расчёт без удаления данных:
 
 ```sh
-docker compose up -d recommendation-service
+docker compose up -d recommendation-service skill-service
 ```
 
 Дополнительные сервисы при этом остаются запущенными. Остановить их можно отдельно:
@@ -120,14 +125,18 @@ docker compose -f compose.yaml -f compose.vacancies.yaml stop vacancy-collector-
 Контекст Docker-сборки — корень репозитория. Api, Application, Infrastructure,
 Domain сохранены; Application не ссылается на Infrastructure другого сервиса.
 Настройки: `ConnectionStrings__DefaultConnection`, `Database__Password`,
-`Vacancy__AutoMigrate` (по умолчанию false), `Kafka__Enabled` (по умолчанию true).
+`Vacancy__AutoMigrate` (по умолчанию false), `Kafka__Enabled` (по умолчанию true),
+`Skills__Address` (по умолчанию `http://skill-service:8080/`).
 Режим `--migrate` применяет только миграции VacancyService через `MigrateUp`, без
 пересоздания БД. Compose включает автомиграции. Общий старый Migrator не нужен.
 
 Миграция 20261220120000 добавляет метаданные среза, JSON payload, индексы
 уникальности и допускает отсутствие необязательных полей HH. Прежние строки и
-схемы Auth/Profile/Skill сохраняются. Связи `vacancy_skills` старого каркаса
-текущим обработчиком не заполняются.
+схемы Auth/Profile/Skill сохраняются. Миграция 20261220151000 добавляет
+`skills_resolved`: новые вакансии сохраняются вместе с ID и категориями.
+Исторический JSON не меняется. Повторное чтение неизменённого исходного события
+заполняет отсутствующие старые связи; завершённые выдачи не перезаписываются.
+Если старые события уже удалены Kafka retention, нужен новый сбор для новых срезов.
 
 ## Проверки
 
@@ -136,6 +145,7 @@ Domain сохранены; Application не ссылается на Infrastructu
 ```sh
 dotnet build backend/Services/VacancyService/VacancyService.Api/VacancyService.Api.csproj -c Release
 dotnet build backend/Services/VacancyService/tests/Integration/Integration.csproj -c Release
+dotnet build backend/Services/SkillService/tests/Ingestion/Ingestion.csproj -c Release
 node --test backend/Services/VacancyService/tests/snapshot.test.mjs
 node --test backend/Services/VacancyService/tests/pipeline.test.mjs
 ```
@@ -145,12 +155,11 @@ node --test backend/Services/VacancyService/tests/pipeline.test.mjs
 откат, HTTP/Swagger, перезапуск API и совместимость расчёта рекомендаций.
 
 Второй собирает образы и поднимает отдельный Compose-проект с настоящей Kafka,
-коллектором, обработчиком и хранилищем. HH API заменён локальным тестовым
-HTTP-сервером. Проверяет три направления и повторную обработку Kafka после
-сброса offsets. Контейнеры и volumes тестового проекта удаляются после проверки;
+коллектором, обработчиком, SkillService и VacancyService с раздельными PostgreSQL.
+HH API заменён локальным тестовым HTTP-сервером. Проверяет три направления,
+задержку ID, связи с реальными ID навыков и повторную обработку обеими группами
+Kafka после сброса offsets. Контейнеры и volumes тестового проекта удаляются после проверки;
 основной проект и его БД не используются. Обращений к реальному hh.ru тесты не делают.
 
-Проверено 20.12.2026: 27 проверок хранения/контрактов, 5 HTTP-сценариев,
-8 существующих сценариев расчёта RecommendationService и сквозной Kafka-тест,
-включая повторное чтение всех сообщений после сброса offsets. Сборки трёх
-Docker-образов прошли; временные контейнеры и volumes тестов удалены.
+Результаты и числа проверок печатаются тестовыми командами; при ошибке сквозной
+тест выводит последние журналы сервисов перед удалением временного стенда.
