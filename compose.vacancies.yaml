@@ -67,9 +67,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Kafka__BootstrapServers: kafka:9092
+      Skills__Address: http://skill-service:8080/
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+      skill-service:
+        condition: service_healthy
     restart: unless-stopped
 
   vacancy-collector-service:

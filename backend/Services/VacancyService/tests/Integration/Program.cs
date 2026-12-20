@@ -139,16 +139,28 @@ Check(messages.Count == 2 && messages[1].Type == "snapshot-completed" && message
 Check(!(await Collect(fail: true)).Any(message => message.Type == "snapshot-completed"), "a failed details download never publishes a complete slice");
 Check((await Collect(emptyResult: true)).Single().ExpectedVacancies == 0, "collector seals a genuinely empty result");
 var processor = new Processor();
+var classification = new VacancyProcessingService.Application.Services.VacancyClassification(new FixedCatalogSource());
 foreach (var message in messages.AsEnumerable().Reverse())
 {
     var rawJson = JsonSerializer.Serialize(message, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     var processed = processor.Process(JsonSerializer.Deserialize<ProcessingRaw>(rawJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))!);
+    await classification.ApplyAsync(processed, token);
     var storageMessage = JsonSerializer.Deserialize<VacancyProcessedMessage>(JsonSerializer.Serialize(processed))!;
     await manager.ProcessVacancy(storageMessage, token);
 }
 var collected = (await repository.LatestAsync("analyst", token))!;
-Check(collected.SnapshotId == messages[0].Snapshot.ToString() && collected.Vacancies[0] is { Region: "Москва", Remote: true, StructureRecognized: false },
+Check(collected.SnapshotId == messages[0].Snapshot.ToString() && collected.Vacancies[0] is { Region: "Москва", Remote: true, StructureRecognized: true } &&
+    collected.Vacancies[0].Required.SequenceEqual(["sql"]) && collected.Vacancies[0].Desired.SequenceEqual(["git"]),
     "collector to processor to storage preserves direction, region, remote flag and completion across reversed delivery");
+var classifiedSnapshot = JsonSerializer.Deserialize<RecommendationService.Domain.VacancySnapshot>(
+    JsonSerializer.Serialize(collected, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+var classifiedPlan = PlanCalculator.Calculate(profile, catalog, classifiedSnapshot, "vacancy-service", null);
+Check(classifiedPlan.Total == 1 && classifiedPlan.Covered == 0 && classifiedPlan.Steps[0].Gain == 1 &&
+    classifiedPlan.Steps[0].Metrics[0].BasisIds.SequenceEqual(["123"]),
+    "actual classification output drives roadmap gain and its matching evidence");
+await using (var sql = await db.OpenConnectionAsync())
+    Check(await sql.ExecuteScalarAsync<string>("SELECT payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' AND payload IS NOT NULL LIMIT 1") == "rules-v1",
+        "classification metadata survives storage without becoming public vacancy text");
 await Reject<ArgumentException>(() => Task.Run(() => processor.Process(new ProcessingRaw { Type = "bad" })), "invalid stream contracts fail explicitly");
 // Keep the recognized fixture latest for the HTTP assertions.
 date = DateTimeOffset.UtcNow.AddDays(1); var final = Guid.NewGuid();
@@ -172,6 +184,13 @@ sealed class FakeClient(bool fail, bool empty) : IVacancyClient
             RawVacancies = empty ? [] : [Vacancy, Vacancy]
         });
     public Task<string?> FetchVacancyDetails(long id, CancellationToken cancellation) =>
-        Task.FromResult<string?>(fail ? null : """{"description":"<p>SQL &amp; Git</p>","key_skills":[{"name":"SQL"},{"name":"Git"}]}""");
+        Task.FromResult<string?>(fail ? null : """{"description":"<h3>Требования</h3><p>Знание SQL</p><h3>Будет плюсом</h3><p>Git</p>","key_skills":[{"name":"SQL"},{"name":"Git"}]}""");
     private const string Vacancy = """{"id":"123","name":"Системный аналитик","area":{"id":"1","name":"Москва"},"work_format":[{"id":"REMOTE","name":"Удалённо"}],"alternate_url":"https://hh.ru/vacancy/123"}""";
+}
+
+sealed class FixedCatalogSource : VacancyProcessingService.Application.Interfaces.ISkillCatalogSource
+{
+    public Task<VacancyProcessingService.Domain.Classification.SkillDictionary> GetAsync(CancellationToken cancellation) =>
+        Task.FromResult(new VacancyProcessingService.Domain.Classification.SkillDictionary(new(1, 1,
+            [new("sql", "SQL", []), new("git", "Git", [])])));
 }

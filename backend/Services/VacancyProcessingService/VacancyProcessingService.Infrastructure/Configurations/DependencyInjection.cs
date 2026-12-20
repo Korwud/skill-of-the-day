@@ -6,6 +6,7 @@ using VacancyProcessingService.Application.Interfaces;
 using VacancyProcessingService.Application.Services;
 using VacancyProcessingService.Infrastructure.Kafka;
 using VacancyProcessingService.Infrastructure.Services;
+using VacancyProcessingService.Infrastructure.Clients;
 
 namespace VacancyProcessingService.Infrastructure.Configurations;
 
@@ -13,6 +14,22 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddProcessingInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        var address = configuration["Skills:Address"] ?? "http://skill-service:8080/";
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
+            !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            throw new InvalidOperationException("Skills:Address must be an HTTP(S) base URL without credentials, query or fragment.");
+        var cacheSeconds = configuration.GetValue("Skills:CacheSeconds", 60);
+        if (cacheSeconds is < 0 or > 3600) throw new InvalidOperationException("Skills:CacheSeconds must be between 0 and 3600.");
+        services.AddHttpClient("skills", client =>
+        {
+            client.BaseAddress = new Uri(uri.AbsoluteUri.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 8_000_000;
+        });
+        services.AddSingleton<ISkillCatalogSource>(provider => new HttpSkillCatalogSource(
+            provider.GetRequiredService<IHttpClientFactory>(), TimeProvider.System, TimeSpan.FromSeconds(cacheSeconds)));
+        services.AddScoped<VacancyClassification>();
+
         services.AddOptions<KafkaOptions>()
             .Bind(configuration.GetSection(KafkaOptions.SectionName))
             .Validate(

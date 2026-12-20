@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createServer } from 'node:http';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -18,14 +18,26 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
   const folder = await mkdtemp(join(tmpdir(), project));
   const file = join(folder, 'compose.json');
   const password = randomUUID();
+  const catalog = JSON.parse(await readFile(new URL('../../SkillService/catalog.example.json', import.meta.url), 'utf8'));
+  catalog.version = 42; catalog.skills.find(skill => skill.code === 'sql').synonyms = ['Structured Query Language'];
+  let catalogAvailable = false, catalogRequests = 0;
   const hh = createServer((request, response) => {
     response.setHeader('content-type', 'application/json');
     const url = new URL(request.url, 'http://localhost');
-    if (url.pathname === '/vacancies') return response.end(JSON.stringify({ found: 1, items: [{ id: '123',
+    if (url.pathname === '/skills/catalog') {
+      catalogRequests++;
+      assert.equal(request.headers.authorization, undefined);
+      if (!catalogAvailable) { response.writeHead(503); return response.end('{}'); }
+      return response.end(JSON.stringify(catalog));
+    }
+    if (url.pathname === '/vacancies') return response.end(JSON.stringify({ found: 2, items: ['123', '124'].map(id => ({ id,
       name: url.searchParams.get('text'), area: { id: '1', name: 'Москва' },
-      alternate_url: 'https://hh.ru/vacancy/123', work_format: [{ id: 'REMOTE', name: 'Удалённо' }] }] }));
+      alternate_url: 'https://hh.ru/vacancy/' + id, work_format: [{ id: 'REMOTE', name: 'Удалённо' }] })) }));
     if (url.pathname === '/vacancies/123') return response.end(JSON.stringify({
-      description: '<p>PRIVATE TEST VACANCY TEXT</p>', key_skills: [{ name: 'SQL' }, { name: 'Git' }] }));
+      description: '<h3>Требования</h3><p>Знание Structured Query Language</p><h3>Будет плюсом</h3><p>Git</p><h3>Условия</h3><p>PRIVATE TEST VACANCY TEXT</p>',
+      key_skills: [{ name: 'SQL' }, { name: 'Git' }] }));
+    if (url.pathname === '/vacancies/124') return response.end(JSON.stringify({
+      description: '<h3>Требования</h3><p>SQL или Git</p>', key_skills: [{ name: 'SQL' }, { name: 'Git' }] }));
     response.writeHead(404); response.end('{}');
   });
   const compose = (...args) => run(['compose', '-p', project, '-f', file, ...args]);
@@ -48,6 +60,11 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
     delete storage.environment.OTEL_EXPORTER_OTLP_ENDPOINT;
     storage.depends_on = { 'test-db': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' } };
     storage.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
+    const processing = services['vacancy-processing-service'];
+    processing.environment.Skills__Address = `http://host.docker.internal:${hh.address().port}/`;
+    processing.environment.Skills__CacheSeconds = '0';
+    processing.extra_hosts = ['host.docker.internal:host-gateway'];
+    processing.depends_on = { 'kafka-init': { condition: 'service_completed_successfully' } };
     const collector = services['vacancy-collector-service'];
     collector.environment.Hh__BaseUrl = `http://host.docker.internal:${hh.address().port}/`;
     collector.environment.Hh__Authorization = '';
@@ -69,7 +86,12 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
       catch { await new Promise(resolve => setTimeout(resolve, 100)); }
     }
     assert.ok(response); assert.equal(response.status, 200);
-    const result = await response.json(); assert.equal(result.published, 3); assert.equal(result.failed, 0);
+    const result = await response.json(); assert.equal(result.published, 6); assert.equal(result.failed, 0);
+    for (let attempt = 0; attempt < 100 && catalogRequests === 0; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.ok(catalogRequests > 0, 'processing requests the real HTTP catalogue endpoint');
+    assert.equal((await fetch(api + '/vacancies/snapshots/latest?direction=analyst')).status, 503,
+      'unavailable catalogue cannot be replaced with a completed empty classification');
+    catalogAvailable = true;
     async function snapshot(direction) {
       for (let attempt = 0; attempt < 200; attempt++) {
         const answer = await fetch(api + '/vacancies/snapshots/latest?direction=' + direction);
@@ -81,13 +103,18 @@ test('Collector -> real Kafka -> processor -> PostgreSQL -> snapshot API; Kafka 
     const snapshots = await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot));
     assert.equal(new Set(snapshots.map(value => value.snapshotId)).size, 1);
     for (const [index, document] of snapshots.entries()) {
-      assert.equal(document.vacancies.length, 1);
+      assert.equal(document.vacancies.length, 2);
       assert.equal(document.vacancies[0].direction, ['analyst', 'csharp', 'qa'][index]);
       assert.equal(document.vacancies[0].region, 'Москва'); assert.equal(document.vacancies[0].remote, true);
-      assert.equal(document.vacancies[0].structureRecognized, false);
-      assert.deepEqual(document.vacancies[0].required, []); assert.deepEqual(document.vacancies[0].mentioned, ['SQL', 'Git']);
+      assert.equal(document.vacancies[0].structureRecognized, true);
+      assert.deepEqual(document.vacancies[0].required, ['sql']); assert.deepEqual(document.vacancies[0].desired, ['git']);
+      assert.deepEqual(document.vacancies[0].mentioned, []);
+      assert.equal(document.vacancies[1].structureRecognized, false);
       assert.ok(!JSON.stringify(document).includes('PRIVATE TEST'));
     }
+    const metadata = (await compose('exec', '-T', 'test-db', 'psql', '-U', 'postgres', '-d', 'vacancy_pipeline_test', '-At', '-c',
+      "SELECT payload->>'catalogVersion', payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' LIMIT 1")).stdout.trim();
+    assert.equal(metadata, '42|rules-v1');
     await compose('stop', 'vacancy-service');
     await compose('exec', '-T', 'kafka', '/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:9092',
       '--group', 'vacancy-storage-service', '--topic', 'vacancies.processed', '--reset-offsets', '--to-earliest', '--execute');

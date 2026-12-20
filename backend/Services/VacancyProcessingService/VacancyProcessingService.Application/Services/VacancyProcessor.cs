@@ -55,6 +55,23 @@ public class VacancyProcessor : IVacancyProcessor
         if (string.IsNullOrWhiteSpace(vacancy.Name))
             throw new JsonException("У вакансии отсутствует название.");
 
+        string? description;
+        string[] cleaningIssues = [];
+        try
+        {
+            if (details.Description?.Length > 256000)
+            {
+                description = details.Description;
+                cleaningIssues = ["html-too-large"];
+            }
+            else description = CleanHtml(details.Description);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            description = details.Description;
+            cleaningIssues = ["html-cleaning-timeout"];
+        }
+
         return new VacancyProcessedMessage
         {
             Snapshot = message.Snapshot,
@@ -69,20 +86,21 @@ public class VacancyProcessor : IVacancyProcessor
             Source = message.Source,
 
             Title = vacancy.Name,
-            Description = CleanHtml(details.Description),
+            Description = description,
+            ClassificationIssues = cleaningIssues,
 
             Employer = vacancy.Employer?.Name,
             Area = vacancy.Area?.Id,
             Region = vacancy.Area?.Name,
-            Remote = vacancy.WorkFormat.Any(format => format.Id == "REMOTE"),
+            Remote = (vacancy.WorkFormat ?? []).Any(format => format?.Id == "REMOTE"),
 
             Experience = vacancy.Experience?.Name,
             Employment = vacancy.EmploymentForm?.Name,
 
             WorkFormat = string.Join(
                 ", ",
-                vacancy.WorkFormat
-                    .Where(x => !string.IsNullOrWhiteSpace(x.Name))
+                (vacancy.WorkFormat ?? [])
+                    .Where(x => !string.IsNullOrWhiteSpace(x?.Name))
                     .Select(x => x.Name)),
 
             SalaryFrom  = details.SalaryRange?.From,
@@ -90,8 +108,8 @@ public class VacancyProcessor : IVacancyProcessor
             SalaryCurrency = details.SalaryRange?.Currency,
             SalaryGross = details.SalaryRange?.Gross,
 
-            KeySkills = details.KeySkills
-                .Where(skill => !string.IsNullOrWhiteSpace(skill.Name))
+            KeySkills = (details.KeySkills ?? [])
+                .Where(skill => !string.IsNullOrWhiteSpace(skill?.Name))
                 .Select(skill => skill.Name!.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList(),
@@ -106,19 +124,21 @@ public class VacancyProcessor : IVacancyProcessor
         if (string.IsNullOrWhiteSpace(html))
             return null;
         
-        var text = Regex.Replace(
-            html,
-            @"<br\s*/?>|</p>|</div>|</li>|</h[1-6]>",
+        var text = Regex.Replace(html, @"<!--.*?-->|<(script|style)\b[^>]*>.*?</\1\s*>", " ",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline, TimeSpan.FromMilliseconds(100));
+        text = Regex.Replace(
+            text,
+            @"<br\s*/?>|</p>|</div>|</li>|</h[1-6]>|</tr>",
             "\n",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
         
-        text = Regex.Replace(text, @"<[^>]+>", string.Empty);
+        text = Regex.Replace(text, @"<[^>]+>", string.Empty, RegexOptions.None, TimeSpan.FromMilliseconds(100));
         
         text = WebUtility.HtmlDecode(text);
         
         var lines = text
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => Regex.Replace(line, @"\s+", " ").Trim())
+            .Select(line => Regex.Replace(line, @"\s+", " ", RegexOptions.None, TimeSpan.FromMilliseconds(100)).Trim())
             .Where(line => !string.IsNullOrWhiteSpace(line));
 
         var result = string.Join(Environment.NewLine, lines);

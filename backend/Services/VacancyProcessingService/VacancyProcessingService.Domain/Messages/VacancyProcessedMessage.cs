@@ -8,8 +8,14 @@ public class VacancyProcessedMessage
     public string? Region { get; set; }
     public string Level { get; set; } = "unspecified";
     public bool Remote { get; set; }
-    // HH key_skills carries no required/desired classification.
     public bool StructureRecognized { get; set; }
+    public string[] Required { get; set; } = [];
+    public string[] Desired { get; set; } = [];
+    public string[] Mentioned { get; set; } = [];
+    public long? CatalogVersion { get; set; }
+    public string? ClassifierVersion { get; set; }
+    public string[] ClassificationIssues { get; set; } = [];
+    public string[] UnrecognizedTerms { get; set; } = [];
 
     public Guid Snapshot { get; set; }
     
