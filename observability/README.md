@@ -65,7 +65,7 @@ http://127.0.0.1:18888/traces/detail/<TraceId>
 проверяет действующую сессию через `/auth/me`. Внутренняя очистка после удаления
 аккаунта идёт отдельной трассировкой из фонового worker Auth.
 
-Общая библиотека [ServiceDefaults](ServiceDefaults/TelemetryExtensions.cs) подключена
+Общая библиотека [Core.Observability](../backend/Shared/Core/Observability/TelemetryExtensions.cs) подключена
 ко всем пяти .NET-сервисам. Она экспортирует OTLP/gRPC на `aspire-dashboard:18889`.
 Журналы и трассировки отправляются пакетами примерно раз в 0,5 секунды, метрики —
 раз в 5 секунд. Если `OTEL_EXPORTER_OTLP_ENDPOINT` не задан, остаются JSON-журналы

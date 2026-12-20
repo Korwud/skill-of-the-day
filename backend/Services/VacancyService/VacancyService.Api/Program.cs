@@ -1,7 +1,7 @@
 using FluentMigrator.Runner;
 using Microsoft.OpenApi;
 using Npgsql;
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 using VacancyService.Application.Interfaces;
 using VacancyService.Application.Services;
 using VacancyService.Domain.Models;

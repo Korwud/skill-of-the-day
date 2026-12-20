@@ -8,17 +8,22 @@ public class DirectionService(IDirectionClient client, IDirectionRepository repo
 {
     public async Task SyncDirections(CancellationToken cancellationToken)
     {
-        var directions = client.FetchDirections(cancellationToken);
+        var directions = await client.FetchDirections(cancellationToken);
         
         var result = new List<Direction>();
 
-        foreach (var category in directions.Result.Categories)
+        if (directions?.Categories is null) throw new InvalidDataException("HH returned invalid categories.");
+        foreach (var category in directions.Categories)
         {
+            if (category?.Roles is null) throw new InvalidDataException("HH returned invalid roles.");
             foreach (var role in category.Roles)
             {
+                if (role is null || !long.TryParse(role.Id, out var id) || id <= 0 ||
+                    string.IsNullOrWhiteSpace(role.Name) || role.Name.Length > 255)
+                    throw new InvalidDataException("HH returned an invalid role.");
                 var direction = new Direction
                 {
-                    Id = long.Parse(role.Id),
+                    Id = id,
                     Name = role.Name
                 };
             

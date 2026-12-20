@@ -1,4 +1,4 @@
-# .NET images share ServiceDefaults; keep credentials and build output out.
+# .NET images share backend/Shared/Core; keep credentials and build output out.
 **
 !global.json
 !api-gateway/
@@ -26,9 +26,8 @@
 !backend/Services/VacancyCollectorService/**
 !backend/Services/VacancyProcessingService/
 !backend/Services/VacancyProcessingService/**
-!observability/
-!observability/ServiceDefaults/
-!observability/ServiceDefaults/**
+!backend/Services/MarketAnalyticsService/
+!backend/Services/MarketAnalyticsService/**
 **/bin
 **/obj
 **/.env

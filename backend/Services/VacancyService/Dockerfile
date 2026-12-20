@@ -4,7 +4,6 @@ COPY global.json .
 COPY backend/Directory.Packages.props backend/
 COPY backend/Shared/Core backend/Shared/Core
 COPY backend/Services/VacancyService backend/Services/VacancyService
-COPY observability/ServiceDefaults observability/ServiceDefaults
 RUN dotnet publish backend/Services/VacancyService/VacancyService.Api/VacancyService.Api.csproj -c Release -o /out /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

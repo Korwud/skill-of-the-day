@@ -2,7 +2,7 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../RecommendationService.Infrastructure/RecommendationService.Infrastructure.csproj" />
-    <ProjectReference Include="../../../../observability/ServiceDefaults/ServiceDefaults.csproj" />
+    <ProjectReference Include="../../../Shared/Core/Core.csproj" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>
 </Project>

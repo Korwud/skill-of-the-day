@@ -4,21 +4,13 @@ using MarketAnalyticsService.Domain.Dto;
 
 namespace MarketAnalyticsService.Infrastructure.Clients;
 
-public class RegionClient(HttpClient httpClient) : IRegionClient
+public sealed class RegionClient(HttpClient httpClient) : IRegionClient
 {
-    private const string Endpoint = "areas";
-    
     public async Task<IEnumerable<RegionDto>> FetchRegions(CancellationToken cancellationToken)
     {
-        var response = httpClient.GetAsync(Endpoint, cancellationToken);
-
-        if (response.Result.IsSuccessStatusCode)
-        {
-            var data = await response.Result.Content.ReadFromJsonAsync<List<RegionDto>>(cancellationToken);
-
-            return data ?? new List<RegionDto>();
-        }
-        
-        throw new HttpRequestException(response.Result.ReasonPhrase);
+        using var response = await httpClient.GetAsync("areas", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<RegionDto>>(cancellationToken)
+            ?? throw new InvalidDataException("HH returned an empty dictionary document.");
     }
 }

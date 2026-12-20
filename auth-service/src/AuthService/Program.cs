@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 
 if (args.Contains("--healthcheck"))
 {

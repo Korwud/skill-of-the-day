@@ -33,7 +33,7 @@ Auth Service отправляет структурированные журна�
 Aspire Dashboard: http://127.0.0.1:18888. TraceId совпадает с запросом Gateway и
 заголовками ответа `X-Request-ID` / `X-Trace-ID`. Инструкция — в
 [observability/README.md](../../../observability/README.md). Общая библиотека телеметрии
-подключена из `observability/ServiceDefaults`, поэтому контекст сборки Dockerfile
+подключена из `backend/Shared/Core`, поэтому контекст сборки Dockerfile
 теперь корень репозитория; запуск через Compose сохраняется.
 
 ```sh

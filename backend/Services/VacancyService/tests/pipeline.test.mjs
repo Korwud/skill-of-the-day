@@ -176,8 +176,10 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     }
     throw error;
   } finally {
-    if (created) await compose('down', '--volumes', '--remove-orphans');
-    hh.closeAllConnections(); await new Promise(resolve => hh.close(resolve));
-    await rm(folder, { recursive: true, force: true });
+    try { if (created) await compose('down', '--volumes', '--remove-orphans'); }
+    finally {
+      hh.closeAllConnections(); await new Promise(resolve => hh.close(resolve));
+      await rm(folder, { recursive: true, force: true });
+    }
   }
 });

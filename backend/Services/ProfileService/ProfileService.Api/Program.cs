@@ -10,7 +10,7 @@ using ProfileService.Api.Clients;
 using ProfileService.Application;
 using ProfileService.Domain;
 using ProfileService.Infrastructure.Configurations;
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 
 if (args.Contains("--healthcheck"))
 {

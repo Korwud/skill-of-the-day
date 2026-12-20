@@ -1,4 +1,4 @@
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 using Yarp.ReverseProxy.Forwarder;
 
 if (args.Contains("--healthcheck"))

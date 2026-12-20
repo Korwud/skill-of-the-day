@@ -157,6 +157,30 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  market-analytics-service:
+    build:
+      context: .
+      dockerfile: backend/Services/MarketAnalyticsService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=auth-db;Database=skill_day_auth;Username=auth
+      Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
+      MarketAnalytics__AutoMigrate: "true"
+      Hh__UserAgent: ${HH_USER_AGENT:-skill-of-the-day/1.0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    ports:
+      - "127.0.0.1:${MARKET_ANALYTICS_PORT:-8084}:8080"
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      # Serialize first-time FluentMigrator metadata creation in the shared local DB.
+      skill-service:
+        condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
+    restart: unless-stopped
+
   aspire-dashboard:
     image: mcr.microsoft.com/aspire/dashboard:13.6.5
     ports:

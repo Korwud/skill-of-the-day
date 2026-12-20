@@ -1,40 +1,37 @@
 using MarketAnalyticsService.Application.Interfaces;
 using MarketAnalyticsService.Domain.Models;
 using Dapper;
-using Core.Configurations;
+using Npgsql;
 
 namespace MarketAnalyticsService.Infrastructure.Repositories;
 
-public class DirectionRepository : IDirectionRepository
+public sealed class DirectionRepository(NpgsqlDataSource database) : IDirectionRepository
 {
-    private PostgresConnectionFactory _connectionFactory;
-
-    public DirectionRepository(PostgresConnectionFactory connectionFactory)
-    {
-        _connectionFactory = connectionFactory;
-    }
-    
     public async Task AddDirections(List<Direction> directions, CancellationToken cancellationToken)
     {
-        using var connection = _connectionFactory.GetConnection();
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         var sql = """
                   INSERT INTO dictionary.directions (id, name)
                   VALUES (@Id, @Name)
-                  ON CONFLICT (id) DO NOTHING
+                  ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name
                   """;
         
         var command = new CommandDefinition(
             sql,
             directions,
+            transaction: transaction,
             cancellationToken: cancellationToken);
         
         await connection.ExecuteAsync(command);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<Direction?> GetDirection(long id, CancellationToken cancellationToken)
     {
-        using var connection = _connectionFactory.GetConnection();
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
         var sql = """
                   SELECT
@@ -54,7 +51,7 @@ public class DirectionRepository : IDirectionRepository
 
     public async Task DeleteDirections(CancellationToken cancellationToken)
     {
-        using var connection = _connectionFactory.GetConnection();
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
         var sql = """
                   DELETE FROM dictionary.directions

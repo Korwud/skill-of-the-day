@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\..\..\..\observability\ServiceDefaults\ServiceDefaults.csproj" />
+      <ProjectReference Include="..\..\..\Shared\Core\Core.csproj" />
       <ProjectReference Include="..\AuthService.Application\AuthService.Application.csproj" />
       <ProjectReference Include="..\AuthService.Infrastructure\AuthService.Infrastructure.csproj" />
     </ItemGroup>

@@ -1,10 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY auth-service/src/AuthService/AuthService.csproj auth-service/src/AuthService/
-COPY observability/ServiceDefaults/ServiceDefaults.csproj observability/ServiceDefaults/
+COPY backend/Directory.Packages.props backend/
+COPY backend/Shared/Core/Core.csproj backend/Shared/Core/
 RUN dotnet restore auth-service/src/AuthService/AuthService.csproj
 COPY auth-service/src auth-service/src
-COPY observability/ServiceDefaults observability/ServiceDefaults
+COPY backend/Shared/Core backend/Shared/Core
 RUN dotnet publish auth-service/src/AuthService/AuthService.csproj -c Release -o /out --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

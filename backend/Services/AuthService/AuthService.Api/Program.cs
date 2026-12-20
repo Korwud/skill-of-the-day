@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 
 if (args.Contains("--healthcheck"))
 {

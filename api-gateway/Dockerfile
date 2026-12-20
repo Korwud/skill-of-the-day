@@ -1,10 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY api-gateway/src/ApiGateway/ApiGateway.csproj api-gateway/src/ApiGateway/
-COPY observability/ServiceDefaults/ServiceDefaults.csproj observability/ServiceDefaults/
+COPY backend/Directory.Packages.props backend/
+COPY backend/Shared/Core/Core.csproj backend/Shared/Core/
 RUN dotnet restore api-gateway/src/ApiGateway/ApiGateway.csproj
 COPY api-gateway/src api-gateway/src
-COPY observability/ServiceDefaults observability/ServiceDefaults
+COPY backend/Shared/Core backend/Shared/Core
 RUN dotnet publish api-gateway/src/ApiGateway/ApiGateway.csproj -c Release -o /out --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

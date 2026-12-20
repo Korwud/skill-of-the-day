@@ -3,7 +3,7 @@ using FluentMigrator.Runner;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi;
 using Npgsql;
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 using SkillService.Api.Security;
 using SkillService.Application;
 using SkillService.Domain;

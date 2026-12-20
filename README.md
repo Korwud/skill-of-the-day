@@ -47,7 +47,7 @@ docker compose up -d --build
 
 Интерфейс: http://127.0.0.1:8080. В локальном Compose после регистрации можно сразу войти: `AUTH_REQUIRE_CONFIRMED_EMAIL=false`. Восстановление пароля и смена email используют локальный Mailpit: http://127.0.0.1:8025. Внешняя доставка почты не подключена.
 
-Compose запускает девять контейнеров, включая SkillService со справочником навыков и JSON-импортом в админке. Swagger профиля: http://127.0.0.1:8080/api/profile/swagger/index.html. Контракт и миграции — в [ProfileService/README.md](backend/Services/ProfileService/README.md).
+Compose запускает десять контейнеров, включая SkillService со справочником навыков и JSON-импортом в админке. Swagger профиля: http://127.0.0.1:8080/api/profile/swagger/index.html. Контракт и миграции — в [ProfileService/README.md](backend/Services/ProfileService/README.md).
 
 Импорт справочника: http://127.0.0.1:8080/#/admin (роль Admin). Формат файла, пример и контракт — в [SkillService/README.md](backend/Services/SkillService/README.md).
 
@@ -79,3 +79,14 @@ SkillService читает обработанные вакансии из Kafka �
 [VacancyProcessingService/README.md](backend/Services/VacancyProcessingService/README.md).
 Запуск, ограничения и интеграционные проверки — в
 [VacancyService/README.md](backend/Services/VacancyService/README.md).
+
+
+Общая библиотека backend — [Core](backend/Shared/Core/README.md): подключения к
+PostgreSQL, настройка HTTP-приложений и телеметрия Aspire. Материалы и тесты
+наблюдаемости остаются в `observability/`.
+
+[MarketAnalyticsService](backend/Services/MarketAnalyticsService/README.md)
+включён в основной Compose: при запуске создаёт `dictionary.regions` и
+`dictionary.directions`. Swagger справочников: http://127.0.0.1:8084/swagger/index.html.
+Загрузка из HH запускается вручную через POST; это пока справочники, а не реализация
+публичной аналитики и трендов. Встроенный список регионов профиля ещё не подключён к ним.
