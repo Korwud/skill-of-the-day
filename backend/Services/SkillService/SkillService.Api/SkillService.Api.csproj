@@ -3,7 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../SkillService.Application/SkillService.Application.csproj" />
     <ProjectReference Include="../SkillService.Infrastructure/SkillService.Infrastructure.csproj" />
-    <ProjectReference Include="../../../../observability/ServiceDefaults/ServiceDefaults.csproj" />
+    <ProjectReference Include="../../../Shared/Core/Core.csproj" />
     <PackageReference Include="FluentMigrator.Runner.Core" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>

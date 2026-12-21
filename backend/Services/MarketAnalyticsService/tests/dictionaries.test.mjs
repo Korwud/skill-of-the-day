@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createServer } from 'node:http';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const exec = promisify(execFile);
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const run = args => exec('docker', args, { cwd: root, timeout: 240000, maxBuffer: 4_000_000 });
+
+test('Dictionary container migrates, syncs HH dictionaries atomically, survives restarts and reports upstream/database failures', { timeout: 300000 }, async () => {
+  const project = 'skill-day-dictionary-test-' + randomUUID().slice(0, 8);
+  const folder = await mkdtemp(join(tmpdir(), project)), file = join(folder, 'compose.json');
+  let requests = 0, version = 1, mode = 'ok', created = false;
+  const source = createServer((request, response) => {
+    requests++;
+    response.setHeader('content-type', 'application/json');
+    if (mode === 'offline') { response.writeHead(503); return response.end('{}'); }
+    if (mode === 'null') return response.end('null');
+    if (request.url === '/areas') return response.end(JSON.stringify([
+      { id: '113', name: 'Россия', areas: [
+        { id: '1', name: version === 1 ? 'Москва' : 'Москва обновлена', areas: [] },
+        { id: '3', name: 'Екатеринбург', areas: [] },
+        ...(mode === 'invalid' ? [{ id: 'bad', name: 'Invalid', areas: [] }] : []),
+        ...(mode === 'db-failure' ? [{ id: '150', name: 'New', areas: [] }, { id: '151', name: 'Fail', areas: [] }] : [])
+      ] }
+    ]));
+    if (request.url === '/professional_roles') return response.end(JSON.stringify({ categories: [
+      { roles: [{ id: '1', name: version === 1 ? 'Аналитик' : 'Аналитик обновлён' }, { id: '2', name: 'Разработчик' }] }
+    ] }));
+    response.writeHead(404); response.end('{}');
+  });
+  const compose = (...args) => run(['compose', '-p', project, '-f', file, ...args]);
+  try {
+    await new Promise(resolve => source.listen(0, '0.0.0.0', resolve));
+    const config = JSON.parse((await run(['compose', 'config', '--format', 'json'])).stdout);
+    const { networks, restart, ports, ...market } = config.services['market-analytics-service'];
+    const password = randomUUID();
+    market.image = 'skill-day-market-analytics-service:test';
+    market.environment = { ASPNETCORE_ENVIRONMENT: 'Development', MarketAnalytics__AutoMigrate: 'true',
+      ConnectionStrings__DefaultConnection: 'Host=test-db;Database=dictionary_test;Username=postgres',
+      Database__Password: password, Hh__BaseUrl: `http://host.docker.internal:${source.address().port}/`, Hh__UserAgent: 'dictionary-integration-test/1.0' };
+    market.extra_hosts = ['host.docker.internal:host-gateway'];
+    market.depends_on = { 'test-db': { condition: 'service_healthy' } };
+    market.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
+    await writeFile(file, JSON.stringify({ services: {
+      'market-analytics-service': market,
+      'test-db': { image: 'postgres:17-alpine', environment: { POSTGRES_PASSWORD: password, POSTGRES_DB: 'dictionary_test' },
+        healthcheck: { test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d dictionary_test'], interval: '1s', timeout: '3s', retries: 30 } }
+    } }));
+    created = true;
+    await compose('up', '-d', '--build', '--wait', '--wait-timeout', '120');
+    const address = async () => 'http://' + (await compose('port', 'market-analytics-service', '8080')).stdout.trim();
+    let base = await address();
+    const call = (path, method = 'GET', headers = {}) => fetch(base + path, { method, headers });
+    const sql = async statement => (await compose('exec', '-T', 'test-db', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'dictionary_test', '-At', '-c', statement)).stdout.trim();
+    assert.equal(requests, 0, 'container startup must not fetch HH data');
+    assert.equal(await sql('SELECT count(*) FROM dictionary.regions'), '0');
+    assert.equal((await call('/api/v1/regions?id=1')).status, 404);
+    const doc = await (await call('/swagger/v1/swagger.json')).json();
+    assert.ok(doc.paths['/api/v1/regions'] && doc.paths['/api/v1/directions']);
+    assert.equal((await call('/swagger/index.html')).status, 200);
+    for (const endpoint of ['regions', 'directions']) {
+      const responses = await Promise.all([call('/api/v1/' + endpoint, 'POST'), call('/api/v1/' + endpoint, 'POST')]);
+      assert.ok(responses.every(response => response.status === 200), 'concurrent repeated synchronization succeeds');
+    }
+    assert.equal(await sql('SELECT count(*) FROM dictionary.regions'), '3');
+    assert.equal(await sql('SELECT count(*) FROM dictionary.directions'), '2');
+    version = 2;
+    assert.equal((await call('/api/v1/regions', 'POST')).status, 200);
+    assert.equal((await call('/api/v1/directions', 'POST')).status, 200);
+    assert.equal(await sql('SELECT name FROM dictionary.regions WHERE id=1'), 'Москва обновлена');
+    assert.equal(await sql('SELECT name FROM dictionary.directions WHERE id=1'), 'Аналитик обновлён');
+    const trace = '0123456789abcdef0123456789abcdef';
+    const region = await call('/api/v1/regions?id=1', 'GET', { traceparent: `00-${trace}-0123456789abcdef-01` });
+    assert.equal(region.status, 200); assert.equal(region.headers.get('x-trace-id'), trace);
+    assert.equal(region.headers.get('cache-control'), 'no-store');
+    assert.match((await region.json()).message, /Москва обновлена/);
+    for (mode of ['invalid', 'offline', 'null']) {
+      assert.equal((await call('/api/v1/regions', 'POST')).status, 502);
+      assert.equal(await sql('SELECT count(*) FROM dictionary.regions'), '3');
+    }
+    // Fail after earlier rows in the batch; the transaction must undo their writes too.
+    await sql(`CREATE FUNCTION dictionary.reject_test_region() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.id=151 THEN RAISE EXCEPTION 'test insert failure' USING ERRCODE='23514'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER reject_test_region BEFORE INSERT ON dictionary.regions FOR EACH ROW EXECUTE FUNCTION dictionary.reject_test_region();`);
+    mode = 'db-failure'; version = 1;
+    assert.equal((await call('/api/v1/regions', 'POST')).status, 503);
+    assert.equal(await sql('SELECT count(*) FROM dictionary.regions'), '3');
+    assert.equal(await sql('SELECT name FROM dictionary.regions WHERE id=1'), 'Москва обновлена');
+    mode = 'ok';
+    await compose('restart', 'market-analytics-service');
+    base = await address();
+    for (let attempt = 0; ; attempt++) {
+      try { if ((await call('/health/ready')).ok) break; } catch { /* Process restarting. */ }
+      if (attempt > 100) throw new Error('API did not restart');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.equal(await sql('SELECT count(*) FROM dictionary.regions'), '3');
+    assert.equal(await sql('SELECT count(*) FROM "VersionInfo" WHERE "Version"=20261017214100'), '1');
+    await compose('stop', 'test-db');
+    assert.equal((await call('/health/live')).status, 200);
+    assert.equal((await call('/health/ready')).status, 503);
+    assert.equal((await call('/api/v1/regions?id=1')).status, 503);
+  } catch (error) {
+    if (created) {
+      const logs = await compose('logs', '--tail', '30', 'market-analytics-service').catch(() => null);
+      if (logs) console.error(logs.stdout.split('\n').map(line => {
+        const separator = line.indexOf('| ');
+        try { return line.slice(0, separator + 2) + JSON.parse(line.slice(separator + 2)).Message; }
+        catch { return line; }
+      }).join('\n'));
+    }
+    throw error;
+  } finally {
+    try { if (created) await compose('down', '--volumes', '--remove-orphans'); }
+    finally {
+      source.closeAllConnections(); await new Promise(resolve => source.close(resolve));
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+});

@@ -10,7 +10,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
-namespace SkillDay.ServiceDefaults;
+namespace Core.Observability;
 
 public static class TelemetryExtensions
 {

@@ -1,24 +1,84 @@
-using Core.Web;
+using System.Text.Json;
+using System.Net.Sockets;
+using Core.Observability;
+using FluentMigrator.Runner;
 using MarketAnalyticsService.Application.Interfaces;
 using MarketAnalyticsService.Infrastructure.Clients;
 using MarketAnalyticsService.Infrastructure.Configurations;
+using Npgsql;
+
+if (args.Contains("--healthcheck"))
+{
+    try
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        Environment.ExitCode = (await client.GetAsync("http://127.0.0.1:8080/health/ready")).IsSuccessStatusCode ? 0 : 1;
+    }
+    catch { Environment.ExitCode = 1; }
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
-
 builder.Services.AddMarketAnalysisInfrastructure(builder.Configuration);
+builder.AddServiceTelemetry("market-analytics-service");
+builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
-builder.Services.AddHttpClient<IDirectionClient, DirectionClient>(client =>
+var address = builder.Configuration["Hh:BaseUrl"] ?? "https://api.hh.ru/";
+if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
+    !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+    throw new InvalidOperationException("Hh:BaseUrl must be an HTTP(S) URL without credentials, query or fragment.");
+void ConfigureHh(HttpClient client)
 {
-    client.BaseAddress = new Uri("https://api.hh.ru/");
-    client.DefaultRequestHeaders.Add("User-Agent", "skill-of-the-day/1.0 (nlovnas@mail.ru)");
-});
+    client.BaseAddress = new Uri(address.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.MaxResponseContentBufferSize = 16_000_000;
+    client.DefaultRequestHeaders.Add("User-Agent", builder.Configuration["Hh:UserAgent"] ?? "skill-of-the-day/1.0");
+}
+builder.Services.AddHttpClient<IDirectionClient, DirectionClient>(ConfigureHh);
+builder.Services.AddHttpClient<IRegionClient, RegionClient>(ConfigureHh);
 
-builder.Services.AddHttpClient<IRegionClient, RegionClient>(client =>
+var app = builder.Build();
+if (args.Contains("--migrate") || builder.Configuration.GetValue("MarketAnalytics:AutoMigrate", false))
 {
-    client.BaseAddress = new Uri("https://api.hh.ru/");
-    client.DefaultRequestHeaders.Add("User-Agent", "skill-of-the-day/1.0 (nlovnas@mail.ru)");
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<IMigrationRunner>().MigrateUp();
+    if (args.Contains("--migrate")) return;
+}
+app.UseServiceRequestLogging();
+app.UseExceptionHandler();
+app.Use(async (http, next) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    try { await next(); }
+    catch (Exception error) when (error is NpgsqlException or SocketException or TimeoutException)
+    {
+        app.Logger.LogError(error, "Dictionary database unavailable");
+        await Results.Problem(statusCode: 503, title: "Хранилище справочников временно недоступно.").ExecuteAsync(http);
+    }
+    catch (Exception error) when (error is HttpRequestException or JsonException or InvalidDataException ||
+                                  error is OperationCanceledException && !http.RequestAborted.IsCancellationRequested)
+    {
+        app.Logger.LogWarning("Dictionary source unavailable or invalid: {ErrorType}", error.GetType().Name);
+        await Results.Problem(statusCode: 502, title: "Не удалось загрузить корректный справочник HH.").ExecuteAsync(http);
+    }
 });
-
-var app = builder.BuildCommonWebApp();
-
-app.Run();
+app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken cancellation) =>
+{
+    await using var connection = await database.OpenConnectionAsync(cancellation);
+    await using var command = new NpgsqlCommand("""
+        SELECT to_regclass('dictionary.regions') IS NOT NULL AND to_regclass('dictionary.directions') IS NOT NULL
+        """, connection);
+    return await command.ExecuteScalarAsync(cancellation) is true
+        ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503);
+});
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+app.MapControllers();
+await app.RunAsync();

@@ -1,39 +1,37 @@
 using MarketAnalyticsService.Application.Interfaces;
 using MarketAnalyticsService.Domain.Models;
 using Dapper;
-using Core.Configurations;
+using Npgsql;
 
 namespace MarketAnalyticsService.Infrastructure.Repositories;
 
-public class RegionRepository : IRegionRepository
+public sealed class RegionRepository(NpgsqlDataSource database) : IRegionRepository
 {
-    private PostgresConnectionFactory _connectionFactory;
-
-    public RegionRepository(PostgresConnectionFactory connectionFactory)
-    {
-        _connectionFactory = connectionFactory;
-    }
-    
     public async Task AddRegions(List<Region> regions, CancellationToken cancellationToken)
     {
-        using var connection = _connectionFactory.GetConnection();
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         var sql = """
                   INSERT INTO dictionary.regions (id, name)
                   VALUES (@Id, @Name)
+                  ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name
                   """;
         
         var command = new CommandDefinition(
             sql,
             regions,
+            transaction: transaction,
             cancellationToken: cancellationToken);
         
         await connection.ExecuteAsync(command);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<Region?> GetRegion(long id, CancellationToken cancellationToken)
     {
-        using var connection = _connectionFactory.GetConnection();
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
         var sql = """
                   SELECT
@@ -53,7 +51,7 @@ public class RegionRepository : IRegionRepository
 
     public async Task DeleteRegions(CancellationToken cancellationToken)
     {
-        using var connection = _connectionFactory.GetConnection();
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
 
         var sql = """
                   DELETE FROM dictionary.regions

@@ -4,7 +4,7 @@ using Microsoft.OpenApi;
 using RecommendationService.Api.Security;
 using RecommendationService.Application;
 using RecommendationService.Infrastructure;
-using SkillDay.ServiceDefaults;
+using Core.Observability;
 
 if (args.Contains("--healthcheck"))
 {

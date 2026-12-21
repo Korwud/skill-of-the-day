@@ -3,7 +3,7 @@ WORKDIR /src
 COPY global.json .
 COPY backend/Directory.Packages.props backend/
 COPY backend/Services/ProfileService backend/Services/ProfileService
-COPY observability/ServiceDefaults observability/ServiceDefaults
+COPY backend/Shared/Core backend/Shared/Core
 RUN dotnet publish backend/Services/ProfileService/ProfileService.Api/ProfileService.Api.csproj -c Release -o /out /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

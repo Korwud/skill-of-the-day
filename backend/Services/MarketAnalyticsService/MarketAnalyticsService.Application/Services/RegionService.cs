@@ -8,11 +8,11 @@ public class RegionService(IRegionClient client, IRegionRepository repository)
 {
     public async Task AddRegions(CancellationToken cancellationToken)
     {
-        var regions = client.FetchRegions(cancellationToken);
+        var regions = await client.FetchRegions(cancellationToken);
 
         var result = new List<Region>();
         
-        foreach (var region in regions.Result)
+        foreach (var region in regions)
         {
             FlattenRegion(region, result);
         }
@@ -34,7 +34,9 @@ public class RegionService(IRegionClient client, IRegionRepository repository)
     
     private static void FlattenRegion(RegionDto dto, List<Region> result)
     {
-        var parsedId = long.Parse(dto.Id);
+        if (dto is null || !long.TryParse(dto.Id, out var parsedId) || parsedId <= 0 ||
+            string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Length > 255 || dto.Areas is null)
+            throw new InvalidDataException("HH returned an invalid region.");
         
         var region = new Region
         {

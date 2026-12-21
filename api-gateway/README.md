@@ -82,7 +82,7 @@ Gateway передаёт Bearer, Origin, cookies, Set-Cookie и ответы с�
 Визуальные журналы, цепочки запросов и HTTP-метрики доступны в Aspire Dashboard:
 http://127.0.0.1:18888. Связанные записи Gateway и Auth открываются по одному
 TraceId. Настройка и сценарий показа — в [observability/README.md](../observability/README.md).
-Общая библиотека телеметрии находится в `observability/ServiceDefaults`; Dockerfile
+Общая библиотека телеметрии находится в `backend/Shared/Core`; Dockerfile
 Gateway использует контекст корня репозитория, как указано в Compose.
 
 Внутренние `/health/live` и `/health/ready` используются Docker HEALTHCHECK.
