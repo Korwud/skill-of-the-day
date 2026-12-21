@@ -41,7 +41,7 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
   try {
     await new Promise(resolve => hh.listen(0, '0.0.0.0', resolve));
     const config = JSON.parse((await run(['compose', '-f', 'compose.yaml', '-f', 'compose.vacancies.yaml', 'config', '--format', 'json'])).stdout);
-    const names = ['kafka', 'kafka-init', 'skill-service', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service'];
+    const names = ['kafka', 'kafka-init', 'skill-service', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service', 'market-analytics-service'];
     const services = Object.fromEntries(names.map(name => {
       const { networks, restart, ports, ...service } = config.services[name];
       if (service.build) service.image = 'skill-day-' + name + ':latest';
@@ -66,6 +66,12 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     storage.depends_on = { 'test-db': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' },
       'skill-service': { condition: 'service_healthy' } };
     storage.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
+    const market = services['market-analytics-service'];
+    market.environment.ConnectionStrings__DefaultConnection = 'Host=test-db;Database=vacancy_pipeline_test;Username=postgres';
+    market.environment.Database__Password = password;
+    delete market.environment.OTEL_EXPORTER_OTLP_ENDPOINT;
+    market.depends_on = { 'vacancy-service': { condition: 'service_healthy' } };
+    market.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
     const processing = services['vacancy-processing-service'];
     processing.environment.Skills__CacheSeconds = '0';
     const collector = services['vacancy-collector-service'];
@@ -82,6 +88,8 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       const port = (await compose('port', service, '8080')).stdout.trim(); return 'http://' + port;
     }
     let api = await address('vacancy-service'); const collect = await address('vacancy-collector-service');
+    const publicMarket = await address('market-analytics-service');
+    assert.equal((await fetch(publicMarket + '/market/statistics?direction=analyst')).status, 503);
     const sql = async (service, db, statement) => (await compose('exec', '-T', service, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db, '-At', '-c', statement)).stdout.trim();
     await sql('test-skill-db', 'skill_pipeline_test', "INSERT INTO skill.skill_synonyms(skill_id,synonym) SELECT id,'Structured Query Language' FROM skill.skills WHERE code='sql'; UPDATE skill.catalog_state SET version=2;");
     const resolve = async (key) => fetch(await address('skill-service') + '/internal/skills/vacancies/resolve', {
@@ -117,6 +125,17 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       throw new Error('No complete snapshot for ' + direction);
     }
     const snapshots = await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot));
+    const statisticsResponse = await fetch(publicMarket + '/market/statistics?direction=analyst');
+    assert.equal(statisticsResponse.status, 200);
+    const statistics = await statisticsResponse.json();
+    assert.equal(statistics.snapshotId, snapshots[0].snapshotId);
+    assert.equal(statistics.total, 1); assert.equal(statistics.excludedVacancies, 1);
+    assert.deepEqual(statistics.ranking, [
+      { skill: 'Git', category: 'desired', count: 1, delta: null },
+      { skill: 'SQL', category: 'required', count: 1, delta: null }
+    ]);
+    assert.equal(statistics.trends.length, 1);
+    assert.equal(statistics.source, 'vacancy-service');
     assert.equal(new Set(snapshots.map(value => value.snapshotId)).size, 1);
     for (const [index, document] of snapshots.entries()) {
       assert.equal(document.vacancies.length, 2);

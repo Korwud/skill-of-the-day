@@ -156,10 +156,10 @@ function App() {
           <p>Ваш следующий навык — новые возможности.</p>
           <div>
             <span className="small">
-              Статистика и roadmap · демонстрационные вакансии
+              Статистика и roadmap · по сохранённым вакансиям
             </span>
             <span className="small">
-              Обновление данных — каждые {UPDATE_INTERVAL_DAYS} дней
+              Плановый интервал обновления — {UPDATE_INTERVAL_DAYS} дней
             </span>
             {user?.roles.includes("Admin") && (
               <Link to="admin" className="small">

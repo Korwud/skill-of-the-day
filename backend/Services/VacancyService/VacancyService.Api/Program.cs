@@ -37,7 +37,7 @@ if (args.Contains("--migrate") || builder.Configuration.GetValue("Vacancy:AutoMi
     if (args.Contains("--migrate")) return;
 }
 app.UseServiceRequestLogging();
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions { StatusCodeSelector = error => error is BadHttpRequestException bad ? bad.StatusCode : 500 });
 app.Use(async (http, next) =>
 {
     http.Response.Headers.CacheControl = "no-store";
@@ -62,6 +62,15 @@ app.MapGet("/vacancies/snapshots/latest", async (HttpContext http, string? direc
         : Results.Ok(snapshot);
 }).Produces<SnapshotDocument>().ProducesProblem(400).ProducesProblem(503)
     .WithSummary("Последний полностью полученный срез для расчёта рекомендаций.");
+app.MapGet("/vacancies/snapshots/history", async (HttpContext http, string? direction, int? limit,
+    IVacancyIngestionRepository repository, CancellationToken cancellation) =>
+{
+    if (!VacancyManager.IsDirection(direction) || limit is < 1 or > 3 ||
+        http.Request.Query.Any(pair => pair.Key is not ("direction" or "limit") || pair.Value.Count != 1))
+        return Results.Problem(statusCode: 400, title: "Укажите direction: analyst, csharp или qa; limit: 1–3.");
+    return Results.Ok(await repository.HistoryAsync(direction!, limit ?? 3, cancellation));
+}).Produces<SnapshotDocument[]>().ProducesProblem(400).ProducesProblem(503)
+    .WithSummary("До трёх последних завершённых срезов для публичной статистики и трендов.");
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger(options => options.RouteTemplate = "vacancies/openapi/{documentName}.json");

@@ -37,7 +37,7 @@
 
 ## Документация
 
-Фронтенд на React перенесён на последние согласованные макеты: лендинг, статистика, формы, интерактивный графический roadmap с табличным видом, профиль и админпанель. Он работает отдельным Docker-сервисом с Nginx. Все `/api/*` направляются через отдельный API Gateway на ASP.NET Core + YARP. Через него регистрация, вход и управление аккаунтом подключены к Auth Service, а направление, уровень, регионы и изученные навыки сохраняются в PostgreSQL через ProfileService. Личный roadmap, охват, слои и основания рассчитывает RecommendationService; вакансии пока демонстрационные. Интервал обновления срезов — пять дней.
+Фронтенд на React перенесён на последние согласованные макеты: лендинг, статистика, формы, интерактивный графический roadmap с табличным видом, профиль и админпанель. Он работает отдельным Docker-сервисом с Nginx. Все `/api/*` направляются через отдельный API Gateway на ASP.NET Core + YARP. Через него регистрация, вход и управление аккаунтом подключены к Auth Service, а направление, уровень, регионы и изученные навыки сохраняются в PostgreSQL через ProfileService. Личный roadmap, охват, слои и основания рассчитывает RecommendationService по завершённым срезам VacancyService. Лендинг, рейтинг навыков и тренды получают данные MarketAnalyticsService через Gateway. Интервал обновления срезов — пять дней.
 
 Из корня репозитория:
 
@@ -47,7 +47,7 @@ docker compose up -d --build
 
 Интерфейс: http://127.0.0.1:8080. В локальном Compose после регистрации можно сразу войти: `AUTH_REQUIRE_CONFIRMED_EMAIL=false`. Восстановление пароля и смена email используют локальный Mailpit: http://127.0.0.1:8025. Внешняя доставка почты не подключена.
 
-Compose запускает десять контейнеров, включая SkillService со справочником навыков и JSON-импортом в админке. Swagger профиля: http://127.0.0.1:8080/api/profile/swagger/index.html. Контракт и миграции — в [ProfileService/README.md](backend/Services/ProfileService/README.md).
+Compose запускает 14 постоянных контейнеров и одноразовый kafka-init, включая SkillService со справочником навыков и JSON-импортом в админке. Swagger профиля: http://127.0.0.1:8080/api/profile/swagger/index.html. Контракт и миграции — в [ProfileService/README.md](backend/Services/ProfileService/README.md).
 
 Импорт справочника: http://127.0.0.1:8080/#/admin (роль Admin). Формат файла, пример и контракт — в [SkillService/README.md](backend/Services/SkillService/README.md).
 
@@ -61,24 +61,30 @@ Compose запускает десять контейнеров, включая S
 
 Личный план подключён к [RecommendationService](backend/Services/RecommendationService/README.md).
 Swagger: http://127.0.0.1:8080/api/recommendations/swagger/index.html.
-Профиль и навыки настоящие; локальный источник вакансий явно помечен Demo.
-Режим реального источника включается отдельным Compose-файлом ниже; качество
-распознавания на реальном корпусе hh.ru ещё требуется проверить.
+Профиль и навыки сохраняются в БД. Источник рекомендаций — VacancyService,
+без автоматической подмены на демонстрационные вакансии.
 
-Для цепочки сбора и хранения вакансий добавлен отдельный
-[`compose.vacancies.yaml`](compose.vacancies.yaml): Kafka, Collector, Processing и
-VacancyService с API завершённых срезов. Он переключает рекомендации на HTTP-источник.
-SkillService читает обработанные вакансии из Kafka и выдаёт реальные ID навыков
-через внутренний API. VacancyService сохраняет связи и категории одной транзакцией
-с вакансией; неизвестные термины попадают в накопитель SkillService.
-Контракт и обработка задержек — в
-[SkillService/VACANCY-INGESTION.md](backend/Services/SkillService/VACANCY-INGESTION.md).
-Обработчик классифицирует явные обязательные, желательные и упомянутые навыки
-по HTTP-справочнику правилами `rules-v1`. Неопределённые случаи исключаются из
-охвата. Обычный запуск сохраняет Demo. Контракт для бэкенда и границы правил — в
-[VacancyProcessingService/README.md](backend/Services/VacancyProcessingService/README.md).
-Запуск, ограничения и интеграционные проверки — в
-[VacancyService/README.md](backend/Services/VacancyService/README.md).
+Основной Compose включает Kafka, Collector, Processing, VacancyService и
+MarketAnalyticsService. `compose.vacancies.yaml` оставлен только для совместимости
+со старыми командами. Сбор запускается вручную: Swagger коллектора
+http://127.0.0.1:8083/swagger/index.html → `POST /api/v1/collector/collect`.
+Доступ приложения к HH настраивается через `HH_USER_AGENT` и `HH_AUTHORIZATION`
+в локальном `.env`. При отказе HH API сбор не завершается; сайт показывает,
+что данных пока нет. Для фонового сбора раз в пять дней включите
+`VACANCY_SCHEDULED_COLLECTION=true` и пересоздайте коллектор.
+
+Публичная статистика: `GET /api/market/statistics?direction=analyst`.
+Рейтинг, фильтры, даты и сравнение до трёх завершённых срезов рассчитываются на сервере.
+Для трендов нужны хотя бы два среза. Нераспознанные требования исключаются из
+расчёта и учитываются отдельным числом. Отсутствие среза и пустой завершённый
+срез — разные состояния. Проверка качества классификатора на живом корпусе HH
+ещё необходима; контроль качества в админке пока остаётся демонстрационным,
+импорт справочника навыков работает с БД.
+
+Контракты: [VacancyService](backend/Services/VacancyService/README.md),
+[MarketAnalyticsService](backend/Services/MarketAnalyticsService/README.md),
+[разбор требований](backend/Services/VacancyProcessingService/README.md),
+[согласование ID навыков](backend/Services/SkillService/VACANCY-INGESTION.md).
 
 
 Общая библиотека backend — [Core](backend/Shared/Core/README.md): подключения к
@@ -88,5 +94,5 @@ PostgreSQL, настройка HTTP-приложений и телеметрия
 [MarketAnalyticsService](backend/Services/MarketAnalyticsService/README.md)
 включён в основной Compose: при запуске создаёт `dictionary.regions` и
 `dictionary.directions`. Swagger справочников: http://127.0.0.1:8084/swagger/index.html.
-Загрузка из HH запускается вручную через POST; это пока справочники, а не реализация
-публичной аналитики и трендов. Встроенный список регионов профиля ещё не подключён к ним.
+Загрузка справочников из HH запускается вручную через POST. Встроенный список
+регионов профиля ещё не подключён к полному справочнику территорий.

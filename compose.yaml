@@ -22,6 +22,7 @@ services:
       ReverseProxy__Clusters__auth__Destinations__primary__Address: http://auth-service:8080/
       ReverseProxy__Clusters__profile__Destinations__primary__Address: http://profile-service:8080/
       ReverseProxy__Clusters__skills__Destinations__primary__Address: http://skill-service:8080/
+      ReverseProxy__Clusters__market__Destinations__primary__Address: http://market-analytics-service:8080/
       ReverseProxy__Clusters__recommendations__Destinations__primary__Address: http://recommendation-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
@@ -29,6 +30,8 @@ services:
       OTEL_BLRP_SCHEDULE_DELAY: "500"
       OTEL_METRIC_EXPORT_INTERVAL: "5000"
     depends_on:
+      market-analytics-service:
+        condition: service_healthy
       aspire-dashboard:
         condition: service_started
       auth-service:
@@ -114,6 +117,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__SkillDb: Host=auth-db;Database=skill_day_auth;Username=auth
       Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
+      Kafka__Enabled: "true"
+      Kafka__BootstrapServers: kafka:9092
       Skill__AutoMigrate: "true"
       Skill__SeedDemoCatalog: "true"
       Auth__Address: http://auth-service:8080/
@@ -123,6 +128,8 @@ services:
       OTEL_BLRP_SCHEDULE_DELAY: "500"
       OTEL_METRIC_EXPORT_INTERVAL: "5000"
     depends_on:
+      kafka-init:
+        condition: service_completed_successfully
       auth-db:
         condition: service_healthy
       auth-service:
@@ -140,13 +147,16 @@ services:
       Auth__Address: http://auth-service:8080/
       Profile__Address: http://profile-service:8080/
       Skills__Address: http://skill-service:8080/
-      Vacancies__Provider: Demo
+      Vacancies__Provider: Http
+      Vacancies__Address: http://vacancy-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       OTEL_BSP_SCHEDULE_DELAY: "500"
       OTEL_BLRP_SCHEDULE_DELAY: "500"
       OTEL_METRIC_EXPORT_INTERVAL: "5000"
     depends_on:
+      vacancy-service:
+        condition: service_healthy
       auth-service:
         condition: service_healthy
       profile-service:
@@ -166,6 +176,8 @@ services:
       ConnectionStrings__DefaultConnection: Host=auth-db;Database=skill_day_auth;Username=auth
       Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
       MarketAnalytics__AutoMigrate: "true"
+      Vacancies__Address: http://vacancy-service:8080/
+      Skills__Address: http://skill-service:8080/
       Hh__UserAgent: ${HH_USER_AGENT:-skill-of-the-day/1.0}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
@@ -211,6 +223,101 @@ services:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
     restart: unless-stopped
 
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - vacancy-kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD-SHELL, /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.1.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./backend/Services/kafka/kafka-init.sh:/scripts/kafka-init.sh:ro
+    entrypoint: ["/bin/bash", "/scripts/kafka-init.sh"]
+    restart: "no"
+
+  vacancy-service:
+    build:
+      context: .
+      dockerfile: backend/Services/VacancyService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=auth-db;Database=skill_day_auth;Username=auth
+      Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
+      Vacancy__AutoMigrate: "true"
+      Kafka__BootstrapServers: kafka:9092
+      Skills__Address: http://skill-service:8080/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      aspire-dashboard:
+        condition: service_started
+      skill-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vacancy-processing-service:
+    build:
+      context: .
+      dockerfile: backend/Services/VacancyProcessingService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Kafka__BootstrapServers: kafka:9092
+      Skills__Address: http://skill-service:8080/
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      skill-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vacancy-collector-service:
+    build:
+      context: .
+      dockerfile: backend/Services/VacancyCollectorService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Kafka__BootstrapServers: kafka:9092
+      Collector__ScheduledCollection: ${VACANCY_SCHEDULED_COLLECTION:-false}
+      Hh__UserAgent: ${HH_USER_AGENT:-skill-of-the-day/1.0}
+      Hh__Authorization: ${HH_AUTHORIZATION:-}
+    ports:
+      - "127.0.0.1:8083:8080"
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   auth-data:
   auth-keys:
+  vacancy-kafka-data:

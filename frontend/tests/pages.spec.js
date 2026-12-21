@@ -1,12 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { demoProfile, seedProfile, basicSkills } from "../src/data.js";
 import { planFixture } from "./helpers/recommendations.js";
+import { marketFixture } from "./helpers/market.js";
 import { readFileSync } from "node:fs";
 const catalogFixture = JSON.parse(readFileSync(new URL("../../backend/Services/SkillService/catalog.example.json", import.meta.url), "utf8"));
 
 const serverProfiles = new WeakMap();
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/market/statistics?**", route => route.fulfill({ status: 200, json: marketFixture(new URL(route.request().url()).searchParams) }));
   await page.route("**/api/skills/catalog", route => route.fulfill({ status: 200, json: { ...catalogFixture, version: 1 } }));
   const state = { profile: null };
   serverProfiles.set(page, state);
@@ -68,6 +70,51 @@ async function fits(page) {
     overflow.width,
   );
 }
+
+test("Public statistics report failures and retry without falling back to browser mocks", async ({ page }) => {
+  let unavailable = true;
+  await page.route("**/api/market/**", route => unavailable
+    ? route.fulfill({ status: 503, json: { title: "Данные по этому направлению ещё не собраны." } }) : route.fallback());
+  await page.goto("/#/market");
+  await expect(page.getByRole("alert")).toContainText("ещё не собраны");
+  await expect(page.locator(".ranking-row")).toHaveCount(0);
+  await expect(page.locator(".market-summary")).toHaveCount(0);
+  await expect(page.locator(".chart-bar")).toHaveCount(0);
+  unavailable = false;
+  await page.getByRole("button", { name: "Повторить загрузку", exact: true }).click();
+  await expect(page.locator(".ranking-row").first()).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("One server snapshot shows no invented trend or growth", async ({ page }) => {
+  await page.route("**/api/market/**", route => {
+    const data = marketFixture(new URL(route.request().url()).searchParams);
+    data.previousSnapshotDate = null; data.trends = data.trends.slice(-1);
+    data.ranking = data.ranking.map(item => ({ ...item, delta: null }));
+    return route.fulfill({ status: 200, json: data });
+  });
+  await page.goto("/#/market");
+  await expect(page.locator(".ranking-row").first()).toContainText("Пока один срез");
+  await expect(page.locator(".trends")).toContainText("хотя бы два завершённых среза");
+  await expect(page.locator(".chart-bar")).toHaveCount(0);
+});
+
+test("Slow old statistics cannot replace results for the latest filters", async ({ page }) => {
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  let requested;
+  const started = new Promise(resolve => { requested = resolve; });
+  await page.route("**/api/market/**", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('direction') === 'analyst') { requested(); await delayed; }
+    return route.fulfill({ status: 200, json: marketFixture(params) }).catch(() => {});
+  });
+  await page.goto("/#/market"); await started;
+  await page.getByLabel("Направление", { exact: true }).selectOption("csharp");
+  await expect(page.locator(".ranking-row").first()).toContainText("C#");
+  release();
+  await expect(page.locator(".ranking-row").first()).toContainText("C#");
+});
 
 test("Catalog import rejects invalid roots and oversized files before sending them to the server", async ({ page }) => {
   await page.goto("/#/admin");
@@ -325,7 +372,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(page.locator(".market-card")).toHaveCount(3);
   for (const card of await page.locator(".market-card").all())
     await expect(card.locator(".market-card-row")).toHaveCount(5);
-  await expect(page.locator(".slice-date")).toContainText("20.10.2026");
+  await expect(page.locator(".slice-date").first()).toContainText("20.10.2026");
   await page.goto("/#/market");
   await page.getByLabel("Направление", { exact: true }).selectOption("csharp");
   await expect(page.locator(".ranking-row").first()).toContainText("C#");
@@ -337,7 +384,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(page.locator(".ranking-row .tag")).toHaveText("Желательный");
   await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
   await expect(page.locator(".ranking-list")).toContainText(
-    "Вакансий нет",
+    "Нет вакансий для расчёта",
   );
   await expect(page.locator(".market-summary")).toContainText(
     "Вакансий: 0",
@@ -345,7 +392,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(
     page.getByText("Сортировка: вакансий с требованием"),
   ).toHaveCount(0);
-  await expect(page.locator(".trends")).toContainText("каждые 5 дней");
+  await expect(page.locator(".trends")).toContainText("интервал обновления — 5 дней");
 });
 
 test("Zero state becomes a graphical roadmap through real skill selection and persists", async ({
@@ -800,7 +847,8 @@ test("Example steps share an axis and chart bar heights follow a common linear s
     }
     expect(new Set(bars.map(bar => bar.height)).size).toBeGreaterThan(1);
     await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
-    for (const bar of await page.locator(".chart-bar").all()) expect((await bar.boundingBox()).height).toBe(0);
+    await expect(page.locator(".trends")).toContainText("Нет навыков для сравнения");
+    await expect(page.locator(".chart-bar")).toHaveCount(0);
     await fits(page);
   }
 });

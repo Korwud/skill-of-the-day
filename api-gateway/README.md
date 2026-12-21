@@ -56,7 +56,7 @@ Nginx передаёт `/api` без изменений. Только Gateway у
 | GET | `/api/auth/.well-known/jwks.json` | Публичные ключи JWT |
 | GET | `/api/auth/openapi/v1.json` | Контракт Auth API, Development |
 | GET | `/api/health/live` | Работает процесс Gateway |
-| GET | `/api/health/ready` | Все четыре подключённых API отвечают на проверку готовности |
+| GET | `/api/health/ready` | Все пять подключённых API отвечают на проверку готовности |
 | GET | `/api/health/services` | Состояние каждого API, HTTP-код и время ответа |
 
 Полные тела, ответы и правила доступа описаны в
@@ -166,7 +166,7 @@ docker compose logs -f api-gateway
 curl http://127.0.0.1:8080/api/health/ready
 ```
 
-Данные вакансий пока демонстрационные; личный roadmap рассчитывается в RecommendationService. Gateway сам
+Данные вакансий приходят из VacancyService; личный roadmap рассчитывается в RecommendationService. Gateway сам
 их не создаёт. Чтобы подключить следующий сервис, добавьте его контейнер,
 маршрут и destination в `src/ApiGateway/appsettings.json`, согласуйте
 внешние пути, преобразование префиксов и авторизацию, затем проверьте контракт.
@@ -185,6 +185,12 @@ http://127.0.0.1:8080/api/skills/swagger/index.html. Контракт JSON-им�
 один раз. GET `/plan` и POST `/recalculate` требуют действующей сессии своего
 пользователя. Поддерживаются query-параметры `profileVersion` и `layer`.
 Swagger: http://127.0.0.1:8080/api/recommendations/swagger/index.html.
-Сервис использует ProfileService и SkillService, а локально — явно помеченный
-демонстрационный срез вакансий. Настоящий VacancyService к этому контракту
-пока не подключён. Подробности: [RecommendationService](../backend/Services/RecommendationService/README.md).
+Сервис использует ProfileService, SkillService и завершённые срезы VacancyService.
+До первого успешного сбора возвращает 503 без демонстрационной подмены. Подробности: [RecommendationService](../backend/Services/RecommendationService/README.md).
+
+## MarketAnalyticsService
+
+`GET /api/market/statistics` — публичный рейтинг навыков и тренды по завершённым
+срезам. Gateway удаляет `/api` и направляет запрос в MarketAnalyticsService.
+Сервис включён в проверку `/api/health/services`. Административные маршруты
+`/api/v1/regions` и `/api/v1/directions` через Gateway не опубликованы.

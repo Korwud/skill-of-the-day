@@ -25,15 +25,15 @@ HH `key_skills` сами по себе не считаются обязател�
 Правила, ограничения и контракт для бэкенда — в
 [VacancyProcessingService/README.md](../VacancyProcessingService/README.md).
 
-Обычный `compose.yaml` сохраняет демонстрационный источник. Реальный источник
-включается отдельным Compose-файлом. При его ошибке подмены на Demo нет.
+Обычный `compose.yaml` включает реальный HTTP-источник и всю цепочку сбора.
+При его ошибке подмены на Demo нет. `compose.vacancies.yaml` — совместимость со старыми командами.
 
 ## Запуск
 
 Из корня репозитория:
 
 ```sh
-docker compose -f compose.yaml -f compose.vacancies.yaml up -d --build
+docker compose up -d --build
 ```
 
 - Сайт: http://127.0.0.1:8080.
@@ -51,17 +51,11 @@ docker compose -f compose.yaml -f compose.vacancies.yaml up -d --build
 Для фонового обновления задайте `VACANCY_SCHEDULED_COLLECTION=true` и
 пересоздайте коллектор. Интервал — **пять дней**; первый сбор выполняется сразу.
 
-Вернуть демонстрационный расчёт без удаления данных:
-
-```sh
-docker compose up -d recommendation-service skill-service
-```
-
-Дополнительные сервисы при этом остаются запущенными. Остановить их можно отдельно:
-
-```sh
-docker compose -f compose.yaml -f compose.vacancies.yaml stop vacancy-collector-service vacancy-processing-service vacancy-service kafka
-```
+До первого успешного сбора сайт показывает недоступность данных. При `403` от HH
+коллектор отвечает `503` с предложением проверить доступ приложения и настройки
+`HH_USER_AGENT` / `HH_AUTHORIZATION`. Ключи указываются только в локальном `.env`.
+В `HH_AUTHORIZATION` записывается сам токен без префикса `Bearer` — его добавляет
+коллектор. После изменения настроек: `docker compose up -d vacancy-collector-service`.
 
 ## Завершённость и повторы
 
@@ -116,6 +110,11 @@ docker compose -f compose.yaml -f compose.vacancies.yaml stop vacancy-collector-
 только в фильтр «Все уровни». Уровень не выводится из числа лет опыта.
 Регион берётся из HH `area.name`; при отсутствии — `Не указан`.
 Неподходящие URL не выдаются как ссылки. Ответы имеют `Cache-Control: no-store`.
+
+`GET /vacancies/snapshots/history?direction=analyst&limit=3` возвращает до трёх
+завершённых срезов от нового к старому. Применяется тот же критерий завершённости,
+что и у latest; частичные срезы не выдаются. При отсутствии срезов возвращается
+`[]`, что MarketAnalyticsService показывает как ожидание данных.
 
 `GET /health/live` проверяет процесс, `/health/ready` — БД и новую схему.
 Готовность процесса не означает, что первый сбор уже завершён.
