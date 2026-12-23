@@ -1,8 +1,9 @@
 # API Gateway — Навык дня
 
 Отдельный ASP.NET Core 10 + YARP 2.3 сервис. Все браузерные `/api/*` идут
-через Gateway. Подключены Auth Service, ProfileService, SkillService и
-RecommendationService. Своей БД и копий обработчиков регистрации нет.
+через Gateway. Подключены Auth Service, ProfileService, SkillService,
+RecommendationService, MarketAnalyticsService и административный API VacancyService.
+Своей БД и копий обработчиков регистрации нет.
 
 ## Запуск
 
@@ -56,8 +57,16 @@ Nginx передаёт `/api` без изменений. Только Gateway у
 | GET | `/api/auth/.well-known/jwks.json` | Публичные ключи JWT |
 | GET | `/api/auth/openapi/v1.json` | Контракт Auth API, Development |
 | GET | `/api/health/live` | Работает процесс Gateway |
-| GET | `/api/health/ready` | Все пять подключённых API отвечают на проверку готовности |
+| GET | `/api/health/ready` | Все шесть подключённых API отвечают на проверку готовности |
 | GET | `/api/health/services` | Состояние каждого API, HTTP-код и время ответа |
+| GET | `/api/vacancies/admin/reviews` | Реальные вакансии и пометки, требуется Admin |
+| PUT | `/api/vacancies/admin/reviews/{id}` | Сохранение пометок с проверкой revision, требуется Admin |
+| GET | `/api/vacancies/swagger/index.html` | Swagger VacancyService, Development |
+
+Для VacancyService проксируются только `/api/vacancies/admin/*`, Swagger и
+OpenAPI. Внутренние `/vacancies/snapshots/*` и проверки здоровья не опубликованы
+как браузерные маршруты. Адрес задаётся
+`ReverseProxy__Clusters__vacancies__Destinations__primary__Address`.
 
 Полные тела, ответы и правила доступа описаны в
 [Auth Service](../backend/Services/AuthService/README.md). Для OpenAPI базовый URL клиента —

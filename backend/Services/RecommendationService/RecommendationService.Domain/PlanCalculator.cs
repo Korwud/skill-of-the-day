@@ -27,7 +27,6 @@ public static partial class PlanCalculator
         var known = profile.Skills.Select(skill => Canonical(skill) ?? skill).ToHashSet(StringComparer.Ordinal);
         var bases = catalog.Skills.Where(skill => skill.BasicFor.Contains(profile.Direction)).Select(skill => skill.Name).ToArray();
         var missingBases = bases.Where(skill => !known.Contains(skill)).ToArray();
-        var noSkills = !catalog.Skills.Any(skill => skill.Directions.Contains(profile.Direction) && known.Contains(skill.Name));
         var scope = new List<Vacancy>(); var excluded = 0;
         foreach (var job in snapshot.Vacancies)
         {
@@ -40,6 +39,12 @@ public static partial class PlanCalculator
         }
         if (scope.Count > 5000 || scope.SelectMany(job => job.Required).Distinct().Count() > 256)
             throw new InvalidDataException("Vacancy slice exceeds calculation limits (5000 vacancies / 256 required skills).");
+        // Catalogue directions are curated recommendations, not an exhaustive list of
+        // skills employers can request. Actual vacancies also establish relevance.
+        // Use the full scope so changing a deficit layer cannot reset this state.
+        var relevant = catalog.Skills.Where(skill => skill.Directions.Contains(profile.Direction))
+            .Select(skill => skill.Name).Concat(scope.SelectMany(job => job.Required.Concat(job.Desired).Concat(job.Mentioned)));
+        var noSkills = !relevant.Any(known.Contains);
         var layers = scope.GroupBy(job => Missing(job, known).Length).OrderBy(group => group.Key).Select(group => new DeficitLayer(group.Key, group.Count())).ToArray();
         var active = layer is { } selected && layers.Any(item => item.Layer == selected) ? layer : null;
         var jobs = scope.Where(job => active is null || Missing(job, known).Length == active).ToArray();

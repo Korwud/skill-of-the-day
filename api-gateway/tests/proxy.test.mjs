@@ -48,7 +48,7 @@ before(async () => {
   });
   port = await listen(backend);
   const addresses = {};
-  for (const name of ["profile", "skills", "recommendations", "market"]) {
+  for (const name of ["profile", "skills", "recommendations", "market", "vacancies"]) {
     const server = createServer((request, response) => {
       if (request.url !== "/health/ready") return backend.listeners("request")[0](request, response);
       healthRequests.push({ name, headers: request.headers });
@@ -74,6 +74,7 @@ before(async () => {
       ReverseProxy__Clusters__skills__Destinations__primary__Address: addresses.skills,
       ReverseProxy__Clusters__recommendations__Destinations__primary__Address: addresses.recommendations,
       ReverseProxy__Clusters__market__Destinations__primary__Address: addresses.market,
+      ReverseProxy__Clusters__vacancies__Destinations__primary__Address: addresses.vacancies,
       ReverseProxy__Clusters__auth__HttpRequest__ActivityTimeout: "00:00:01",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -190,7 +191,7 @@ test("An unresponsive service returns JSON 504 instead of an HTML error page", a
   assert.equal((await response.json()).requestId, response.headers.get("x-request-id"));
 });
 
-test("Health report checks all five services without forwarding credentials or exposing origins and bodies", async () => {
+test("Health report checks all six services without forwarding credentials or exposing origins and bodies", async () => {
   healthRequests.length = 0;
   const response = await fetch(base + "/api/health/services", {
     headers: { Authorization: "Bearer health-visitor-secret", Cookie: "private=health-cookie" },
@@ -201,12 +202,12 @@ test("Health report checks all five services without forwarding credentials or e
   const body = await response.text(), report = JSON.parse(body);
   assert.equal(report.status, "ready");
   assert.ok(Number.isFinite(Date.parse(report.checkedAt)));
-  assert.deepEqual(report.services.map(service => service.name), ["auth", "profile", "skills", "recommendations", "market"]);
+  assert.deepEqual(report.services.map(service => service.name), ["auth", "profile", "skills", "recommendations", "market", "vacancies"]);
   for (const service of report.services) {
     assert.equal(service.status, "ready"); assert.equal(service.statusCode, 200);
     assert.ok(service.durationMs >= 0);
   }
-  assert.equal(healthRequests.length, 5);
+  assert.equal(healthRequests.length, 6);
   for (const { headers } of healthRequests) {
     assert.equal(headers.authorization, undefined); assert.equal(headers.cookie, undefined);
   }
@@ -215,7 +216,7 @@ test("Health report checks all five services without forwarding credentials or e
 });
 
 test("Failure of any non-Auth service fails readiness; liveness stays independent and recovery is detected", async () => {
-  for (const name of ["profile", "skills", "recommendations", "market"]) {
+  for (const name of ["profile", "skills", "recommendations", "market", "vacancies"]) {
     try {
       healthModes[name] = 503;
       assert.equal((await fetch(base + "/api/health/ready")).status, 503);
@@ -237,7 +238,7 @@ test("Readiness does not follow redirects and parallel stalled probes finish wit
     const redirected = await fetch(base + "/api/health/services");
     assert.equal(redirected.status, 503);
     assert.equal((await redirected.json()).services.find(service => service.name === "profile").statusCode, 302);
-    for (const name of ["profile", "skills", "recommendations", "market"]) healthModes[name] = "slow";
+    for (const name of ["profile", "skills", "recommendations", "market", "vacancies"]) healthModes[name] = "slow";
     const started = Date.now();
     const stalled = await fetch(base + "/api/health/services");
     assert.equal(stalled.status, 503);
@@ -246,7 +247,7 @@ test("Readiness does not follow redirects and parallel stalled probes finish wit
     for (const service of report.services.filter(service => service.name !== "auth")) {
       assert.equal(service.status, "unavailable"); assert.equal(service.statusCode, null);
     }
-  } finally { for (const name of ["profile", "skills", "recommendations", "market"]) delete healthModes[name]; }
+  } finally { for (const name of ["profile", "skills", "recommendations", "market", "vacancies"]) delete healthModes[name]; }
 });
 
 test("Public market statistics pass through the gateway without exposing dictionary writes", async () => {
@@ -255,6 +256,20 @@ test("Public market statistics pass through the gateway without exposing diction
   assert.equal((await response.json()).url, '/market/statistics?direction=analyst&level=junior');
   for (const [path, method] of [['/api/market/statistics', 'POST'], ['/api/v1/regions', 'DELETE'], ['/api/market/api/v1/regions', 'DELETE']])
     assert.ok([404, 405].includes((await fetch(base + path, { method })).status));
+});
+
+test("Vacancy review routes forward updates but snapshots and private health remain internal", async () => {
+  const response = await fetch(base + '/api/vacancies/admin/reviews/123', { method: 'PUT',
+    headers: { Authorization: 'Bearer vacancy-transport', 'content-type': 'application/json' },
+    body: JSON.stringify({ needsReview: true, excluded: false, revision: 3 }) });
+  assert.equal(response.status, 200);
+  const received = await response.json();
+  assert.equal(received.url, '/vacancies/admin/reviews/123');
+  assert.equal(received.headers.authorization, 'Bearer vacancy-transport');
+  assert.equal(JSON.parse(received.body).revision, 3);
+  assert.equal((await fetch(base + '/api/vacancies/openapi/v1.json')).status, 200);
+  for (const path of ['/api/vacancies/snapshots/latest?direction=analyst','/api/vacancies/health/ready','/api/internal/vacancies'])
+    assert.equal((await fetch(base + path)).status, 404);
 });
 
 test("Backend failure gives JSON 502, failed readiness and an independent live endpoint", async () => {

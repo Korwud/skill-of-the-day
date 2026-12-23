@@ -18,7 +18,7 @@ public sealed class CatalogRepository(NpgsqlDataSource database) : ICatalogRepos
           ) ORDER BY s.id) FROM skill.skills s), '[]'::jsonb))::text FROM skill.catalog_state c WHERE c.id=1
         """;
     
-    private static async Task<CatalogSnapshot> Read(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellation) =>
+    internal static async Task<CatalogSnapshot> Read(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellation) =>
         JsonSerializer.Deserialize<CatalogSnapshot>(await connection.QuerySingleAsync<string>(new(SnapshotSql, transaction: transaction, cancellationToken: cancellation)), CatalogImport.Json)!;
     
     public async Task<CatalogSnapshot> GetAsync(CancellationToken cancellation)
@@ -33,7 +33,17 @@ public sealed class CatalogRepository(NpgsqlDataSource database) : ICatalogRepos
         
         await using var connection = await database.OpenConnectionAsync(cancellation);
         await using var transaction = await connection.BeginTransactionAsync(cancellation);
-        
+        var result = await ImportInTransactionAsync(connection, transaction, document, expectedVersion, actor, preview, cancellation);
+        await transaction.CommitAsync(cancellation);
+        return result;
+    }
+
+    // Review decisions and catalogue changes must commit together, under the same lock.
+    internal static async Task<ImportSummary> ImportInTransactionAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, CatalogDocument document, long? expectedVersion, Guid? actor,
+        bool preview, CancellationToken cancellation)
+    {
+        CatalogImport.Validate(document);
         // Serialize previews/imports across all service instances; no partial catalogue can become visible.
         await connection.ExecuteAsync(new("SELECT pg_advisory_xact_lock(72619112501)", transaction: transaction, cancellationToken: cancellation));
         var current = await Read(connection, transaction, cancellation);
@@ -72,8 +82,6 @@ public sealed class CatalogRepository(NpgsqlDataSource database) : ICatalogRepos
             UPDATE skill.catalog_state SET version=@Version WHERE id=1;
             INSERT INTO skill.catalog_imports(actor_id, version, added, updated, unchanged) VALUES (@Actor, @Version, @Added, @Updated, @Unchanged)
             """, new { Actor = actor, next.Version, next.Added, next.Updated, next.Unchanged }, transaction, cancellationToken: cancellation));
-        
-        await transaction.CommitAsync(cancellation);
         
         return next;
     }

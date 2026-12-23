@@ -11,17 +11,15 @@ public sealed class VacancyClassification(ISkillCatalogSource catalogs)
         if (message.Type != "vacancy") return;
         var dictionary = await catalogs.GetAsync(cancellation);
         cancellation.ThrowIfCancellationRequested();
-        // Only parser failures survive reclassification; imported aliases can resolve older issues.
-        var priorIssues = message.ClassificationIssues
-            .Where(issue => issue is "html-too-large" or "html-cleaning-timeout").ToArray();
-        var result = RequirementClassifier.Classify(priorIssues.Length > 0 ? null : message.Description, message.KeySkills, dictionary);
+        // The description (including HTML parsing failures) is not evidence for this calculation.
+        var result = KeySkillClassifier.Classify(message.KeySkills, dictionary);
         message.Required = result.Required;
         message.Desired = result.Desired;
         message.Mentioned = result.Mentioned;
-        message.StructureRecognized = result.StructureRecognized && priorIssues.Length == 0;
+        message.StructureRecognized = result.StructureRecognized;
         message.CatalogVersion = dictionary.Version;
-        message.ClassifierVersion = RequirementClassifier.Version;
-        message.ClassificationIssues = priorIssues.Concat(result.Issues).Distinct().Order(StringComparer.Ordinal).ToArray();
+        message.ClassifierVersion = KeySkillClassifier.Version;
+        message.ClassificationIssues = result.Issues;
         message.UnrecognizedTerms = result.UnrecognizedTerms;
     }
 }

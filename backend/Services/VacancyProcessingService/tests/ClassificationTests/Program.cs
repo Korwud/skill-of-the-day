@@ -6,6 +6,12 @@ using VacancyProcessingService.Domain.Classification;
 using VacancyProcessingService.Domain.Messages;
 using VacancyProcessingService.Infrastructure.Clients;
 
+if (args.Length > 0)
+{
+    await CorpusReview.RunAsync(args);
+    return;
+}
+
 var skills = new ClassifierSkill[]
 {
     new("sql", "SQL", ["Structured Query Language"]), new("git", "Git", []),
@@ -69,6 +75,117 @@ Case("Negation of one skill cannot silently negate another", "Требовани
     ["sql"], [], ["git", "docker"], issue: "ambiguous-negation");
 Case("Required cue after a desired heading remains mandatory", "Требования: SQL\nБудет плюсом: Git\nDocker требуется", true,
     ["sql", "docker"], ["git"], []);
+Case("Common expectation heading with yo", "Ждём от тебя:\nЗнание SQL\nБудет плюсом — Git\nМы предлагаем:\nDocker", true,
+    ["sql"], ["git"], ["docker"]);
+Case("Heading without punctuation keeps inline content", "Требования Знание SQL и Git\nУсловия Удалённая работа", true,
+    ["sql", "git"], [], []);
+Case("Long introductory heading starts the requirements block", "Мы ожидаем, что с задачами справится кандидат с опытом:\nSQL\nGit", true,
+    ["sql", "git"], [], []);
+Case("A later mandatory section cannot disappear behind responsibilities", "Требования: SQL\nЗадачи: Git\nЧтобы справляться с задачами необходимо:\nOracle", false,
+    ["sql"], [], ["git"], issue: "unresolved-required-text");
+Case("Optional inline clause does not change the next bullet", "Требования:\nSQL, желательно Git\nDocker", true,
+    ["sql", "docker"], ["git"], []);
+Case("Explicit inline desired heading starts a section for following lines", "Требования: SQL. Будет плюсом: Git\nDocker", true,
+    ["sql"], ["git", "docker"], []);
+Case("Explicit inline required heading starts a section for following lines", "Будет плюсом: Git. Требования: SQL\nDocker", true,
+    ["sql", "docker"], ["git"], []);
+Case("Optional sentence scopes the rest of its line", "Требования:\nSQL\nПриветствуется опыт Git. Docker.\nJava", true,
+    ["sql", "java"], ["git", "docker"], []);
+Case("Unknown headings cannot inherit mandatory scope", "Требования: SQL\nОсобый раздел:\nGit", false,
+    ["sql"], [], ["git"], issue: "unrecognized-heading");
+Case("Unknown requirements heading cannot hide an incomplete block", "Наши особые требования:\nOracle\nGit обязателен", false,
+    ["git"], [], [], issue: "unrecognized-heading");
+Case("Introductory prefix cannot swallow an unknown required technology", "Мы ожидаем Oracle:\nGit обязателен", false,
+    ["git"], [], [], issue: "unrecognized-heading");
+Case("Unknown requirement headings mentioning known skills still block incomplete parsing", "Особые требования к SQL:\nOracle\nGit обязателен", false,
+    ["git"], [], [], issue: "unrecognized-heading");
+Case("Expectation heading without a colon cannot be skipped", "Git обязателен\nЧто ждём от кандидата\nОпыт работы с Oracle", false,
+    ["git"], [], [], issue: "unresolved-required-text");
+Case("Conditional work is not a mandatory skill", "Требования: Git\nОбязанности:\nSQL при необходимости", true,
+    ["git"], [], ["sql"]);
+Case("Education and tenure do not create skills", "Требования:\nВысшее техническое образование\nОпыт работы на аналогичной позиции от 3-х лет\nЗнание SQL", true,
+    ["sql"], [], []);
+Case("Education prefix does not hide an unknown specialization", "Требования:\nSQL\nВысшее образование в области электроники", false,
+    ["sql"], [], [], issue: "unresolved-required-text");
+Case("Experience clause does not hide an unknown technology", "Требования:\nSQL\nОпыт работы с Oracle от 3 лет", false,
+    ["sql"], [], [], issue: "unresolved-required-text");
+Case("Education-only requirements cannot turn tags into required skills", "Требования:\nВысшее техническое образование", false,
+    [], [], ["sql"], ["SQL"], issue: "no-explicit-required-skills");
+Case("Generic wrappers preserve mandatory technologies", "Наши ожидания:\nОпыт коммерческой разработки на C# от 1 года\nПонимание принципов ООП", false,
+    ["csharp"], [], [], issue: "unresolved-required-text");
+
+var itCatalog = JsonSerializer.Deserialize<ClassifierCatalog>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "catalog.it.json")),
+    new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+var itDictionary = new SkillDictionary(itCatalog);
+void ItCase(string name, string text, string[] required, string[] desired, string[]? tags = null)
+{
+    var result = RequirementClassifier.Classify(text, tags ?? [], itDictionary);
+    Check(result.StructureRecognized && result.Required.Order().SequenceEqual(required.Order()) && result.Desired.Order().SequenceEqual(desired.Order()),
+        name + " :: " + JsonSerializer.Serialize(result));
+}
+ItCase("Cyrillic spelling and qualified database aliases use canonical codes",
+    "Нам важно\nЗнание платформы .Net, ООП, алгоритмов и структур данных.\nОпыт коммерческой разработки на С# от 1 года.\nРабота с ASP.NET Core.\nЗнание БД PostgreSQL.\nПриветствуется опыт работы с Kafka, gRPC, Redis и ClickHouse.",
+    ["dotnet", "oop", "algorithms-data-structures", "csharp", "aspnet-core", "postgresql"], ["kafka", "grpc", "redis", "clickhouse"]);
+ItCase("Coordinated testing names keep both mandatory skills",
+    "Требования:\nОпыт работы в сфере функционального и интеграционного тестирования;\nОпыт работы со средствами автоматизации тестирования;\nЖелательно знание Python (скрипты и т. д.).\nУсловия:\nSQL",
+    ["functional-testing", "integration-testing", "automated-testing"], ["python"]);
+ItCase("Three coordinated testing names are expanded without losing a requirement",
+    "Требования:\nОпыт функционального, регрессионного и интеграционного тестирования",
+    ["functional-testing", "regression-testing", "integration-testing"], []);
+ItCase("Analyst requirements include notation, tools and methodology",
+    "Требования: Знание принципов проектирования REST API, умение писать спецификации и тестировать их (Postman, Swagger);\nЗнание нотаций UML, BPMN, EPC;\nОпыт работы по гибким методологиям;\nЗнание SQL на базовом уровне.\nБудет преимуществом:\ngRPC",
+    ["rest-api", "postman", "swagger", "uml", "bpmn", "epc", "agile", "sql"], ["grpc"]);
+Check(!RequirementClassifier.Classify("Требования: опыт функционального взаимодействия и SQL", [], itDictionary).StructureRecognized,
+    "Testing expansion never invents skills for unrelated adjectives");
+Check(!RequirementClassifier.Classify("Требования: PostgreSQL или Oracle", [], itDictionary).StructureRecognized,
+    "A larger catalogue never converts alternatives into a conjunction");
+Check(itDictionary.Resolve("С#") == "csharp" && itDictionary.Resolve("ТЕСТ-КЕЙСОВ") == "test-cases",
+    "Curated aliases keep existing canonical skill codes");
+GoldCases.Verify(itDictionary, Check);
+
+var tagsOnly = KeySkillClassifier.Classify(["Structured Query Language", "sql", "Ｇｉｔ", " C# "], dictionary);
+Check(tagsOnly.StructureRecognized && tagsOnly.Required.SequenceEqual(["csharp", "git", "sql"]) &&
+    tagsOnly.Desired.Length == 0 && tagsOnly.Mentioned.Length == 0,
+    "Key skills resolve whole aliases, Unicode and duplicates to the calculation set");
+var incompleteTags = KeySkillClassifier.Classify(["SQL", "Oracle"], dictionary);
+Check(!incompleteTags.StructureRecognized && incompleteTags.Required.SequenceEqual(["sql"]) &&
+    incompleteTags.UnrecognizedTerms.SequenceEqual(["Oracle"]) && incompleteTags.Issues.Contains("unresolved-key-skills"),
+    "An unknown key skill is retained and cannot silently inflate coverage");
+Check(!KeySkillClassifier.Classify(null, dictionary).StructureRecognized &&
+    KeySkillClassifier.Classify([], dictionary).Issues.Contains("no-key-skills"),
+    "Missing and empty tag lists are not zero-deficit vacancies");
+Check(!KeySkillClassifier.Classify(["JavaScript UI"], dictionary).StructureRecognized,
+    "Whole structured tags cannot be partially matched as known skills");
+foreach (var tag in new[] { "", " ", "SQL\nGit", new string('x', 256) })
+    Check(KeySkillClassifier.Classify([tag], dictionary).Issues.Contains("invalid-key-skill"), "Malformed tags are rejected");
+Check(!KeySkillClassifier.Classify(Enumerable.Repeat("SQL", 65), dictionary).StructureRecognized,
+    "Overlong tag lists are rejected rather than silently truncated");
+Check(!KeySkillClassifier.Classify(["SQL"], new SkillDictionary(new(1, 0, []))).StructureRecognized,
+    "An empty dictionary never accepts a tag list");
+
+void ReviewedTags(string name, string[] tags, string[] expected)
+{
+    var actual = KeySkillClassifier.Classify(tags, itDictionary);
+    Check(actual.StructureRecognized && actual.Required.SequenceEqual(expected.Order(StringComparer.Ordinal)),
+        name + " :: " + JsonSerializer.Serialize(actual));
+}
+ReviewedTags("Reviewed vendor names and spelling variants share existing canonical IDs",
+    ["Atlassian Jira", "Atlassian Confluence", "Test case", "Моделирование бизнес процессов"],
+    ["jira", "confluence", "test-cases", "business-processes"]);
+ReviewedTags("JSON API, REST API and the JSON format are separate concepts",
+    ["JSON API", "REST API", "JSON"], ["json-api", "rest-api", "json"]);
+ReviewedTags("Android platform, testing and IDE are not collapsed into one skill",
+    ["Android", "Тестирование Android", "Android Studio"], ["android", "android-testing", "android-studio"]);
+ReviewedTags("SQL dialects retain distinct canonical skills",
+    ["PL/SQL", "T-SQL", "SQL"], ["plsql", "tsql", "sql"]);
+ReviewedTags("System analysis remains distinct from requirements analysis",
+    ["Системный анализ", "Анализ требований"], ["system-analysis", "requirements-analysis"]);
+ReviewedTags("The 1C family, Enterprise platform, version 8 and ERP product retain separate skills",
+    ["1С", "1С: Предприятие", "1С: Предприятие 8", "1C: ERP"],
+    ["onec", "onec-enterprise", "onec-enterprise8", "onec-erp"]);
+var deferredTags = KeySkillClassifier.Classify(["Контроль качества", "C/C++", "IT"], itDictionary);
+Check(!deferredTags.StructureRecognized && deferredTags.Required.Length == 0 && deferredTags.UnrecognizedTerms.Length == 3,
+    "Industrial quality control, generic IT and composite tags are not guessed as software skills");
 
 foreach (var invalid in new[]
 {
@@ -88,9 +205,9 @@ var source = new HttpSkillCatalogSource(new TestClientFactory(handler), clock, T
 var lookups = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => source.GetAsync(CancellationToken.None)));
 Check(handler.Requests == 1 && lookups.All(item => item.Version == 7), "Parallel classification shares one cached catalogue request");
 var reclassification = new VacancyClassification(source);
-var previouslyUnknown = new VacancyProcessedMessage { Description = "Требования: Oracle" };
+var previouslyUnknown = new VacancyProcessedMessage { Description = "Неструктурированный текст", KeySkills = ["Oracle"] };
 await reclassification.ApplyAsync(previouslyUnknown, CancellationToken.None);
-Check(!previouslyUnknown.StructureRecognized, "Unknown required skills are unresolved before catalogue import");
+Check(!previouslyUnknown.StructureRecognized, "Unknown key skills are unresolved before catalogue import");
 handler.Document = catalog with { Version = 8, Skills = [.. skills, new("oracle", "Oracle", [])] };
 clock.Advance(TimeSpan.FromSeconds(61));
 Check((await source.GetAsync(CancellationToken.None)).Resolve("Oracle") == "oracle", "Imported skills become visible after cache expiry");
@@ -122,11 +239,22 @@ var message = parser.Process(new VacancyRawMessage
 {
     Snapshot = Guid.NewGuid(), Direction = "analyst", CollectedAt = DateTime.UtcNow, VacancyId = "123",
     VacancyJson = """{"id":"123","name":"Аналитик","work_format":null}""",
-    DetailsJson = """{"description":"<script>Требования: Java</script><!-- Требования: C --><h3>Требования</h3><ul><li>Знание SQL</li></ul><h3>Будет плюсом</h3><li>Git</li>","key_skills":null}"""
+    DetailsJson = """{"description":"<script>Требования: Java</script><!-- Требования: C --><h3>Требования</h3><ul><li>Знание SQL</li></ul><h3>Будет плюсом</h3><li>Git</li>","key_skills":[{"name":"SQL"},{"name":"Git"}]}"""
 });
 await classification.ApplyAsync(message, CancellationToken.None);
-Check(message.StructureRecognized && message.Required.SequenceEqual(["sql"]) && message.Desired.SequenceEqual(["git"]) &&
-    message.CatalogVersion == 8 && message.ClassifierVersion == "rules-v1", "Real parser and classifier handle HTML, null source lists and metadata");
+Check(message.StructureRecognized && message.Required.SequenceEqual(["git", "sql"]) && message.Desired.Length == 0 &&
+    message.CatalogVersion == 8 && message.ClassifierVersion == KeySkillClassifier.Version,
+    "Real parser uses HH tags, not required/optional wording in the description");
+message.Description = null;
+message.ClassificationIssues = ["html-cleaning-timeout"];
+await classification.ApplyAsync(message, CancellationToken.None);
+Check(message.StructureRecognized && message.ClassificationIssues.Length == 0,
+    "Missing descriptions and HTML failures do not block a complete tag list");
+message.KeySkills = [];
+message.Description = "Требования: SQL";
+await classification.ApplyAsync(message, CancellationToken.None);
+Check(!message.StructureRecognized && message.Required.Length == 0,
+    "The production path never falls back to text when tags are empty");
 message = parser.Process(new VacancyRawMessage
 {
     Snapshot = Guid.NewGuid(), Direction = "analyst", CollectedAt = DateTime.UtcNow, VacancyId = "124",
@@ -134,7 +262,7 @@ message = parser.Process(new VacancyRawMessage
     DetailsJson = JsonSerializer.Serialize(new { description = new string('x', 256001), key_skills = Array.Empty<object>() })
 });
 await classification.ApplyAsync(message, CancellationToken.None);
-Check(!message.StructureRecognized && message.ClassificationIssues.Contains("html-too-large"), "Skipped HTML parsing never produces a recognized partial result");
+Check(!message.StructureRecognized && message.ClassificationIssues.Contains("no-key-skills"), "Oversized descriptions cannot manufacture a calculation set without tags");
 Check(handler.Paths.All(path => path == "/skills/catalog") && !handler.SawAuthorization,
     "Catalogue calls use only its public endpoint, without user credentials");
 Console.WriteLine($"RESULT {passed} checks passed");

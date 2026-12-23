@@ -9,7 +9,8 @@ export function planFixture(profile, catalog, layer = null, suppliedJobs) {
   const jobs = active === null ? all : all.filter(job => job.required.filter(skill => !profile.skills.includes(skill)).length === active);
   const bases = catalog.skills.filter(skill => skill.basicFor.includes(profile.direction)).map(skill => skill.name);
   const remaining = bases.filter(skill => !profile.skills.includes(skill));
-  const noSkills = !directions[profile.direction].skills.some(skill => profile.skills.includes(skill));
+  const relevant = new Set([...directions[profile.direction].skills, ...all.flatMap(job => [...job.required, ...job.desired, ...job.mentioned])]);
+  const noSkills = !profile.skills.some(skill => relevant.has(skill));
   const metric = (skill, step) => {
     const context = skillContext(profile.skills, step, skill), before = coverage(jobs, context), ids = basisJobs(jobs, context, skill).map(job => job.id);
     return { skill, category: "required", before, after: before + ids.length, gain: ids.length, points: jobs.length ? 100 * ids.length / jobs.length : 0, basisIds: ids };

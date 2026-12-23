@@ -23,6 +23,7 @@ services:
       ReverseProxy__Clusters__profile__Destinations__primary__Address: http://profile-service:8080/
       ReverseProxy__Clusters__skills__Destinations__primary__Address: http://skill-service:8080/
       ReverseProxy__Clusters__market__Destinations__primary__Address: http://market-analytics-service:8080/
+      ReverseProxy__Clusters__vacancies__Destinations__primary__Address: http://vacancy-service:8080/
       ReverseProxy__Clusters__recommendations__Destinations__primary__Address: http://recommendation-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
@@ -41,6 +42,8 @@ services:
       skill-service:
         condition: service_healthy
       recommendation-service:
+        condition: service_healthy
+      vacancy-service:
         condition: service_healthy
     restart: unless-stopped
 
@@ -268,6 +271,7 @@ services:
       ConnectionStrings__DefaultConnection: Host=auth-db;Database=skill_day_auth;Username=auth
       Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
       Vacancy__AutoMigrate: "true"
+      Auth__Address: http://auth-service:8080/
       Kafka__BootstrapServers: kafka:9092
       Skills__Address: http://skill-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889

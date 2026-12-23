@@ -5,7 +5,7 @@ public sealed record GatewayHealthReport(string Status, DateTimeOffset CheckedAt
 
 public sealed class GatewayHealth(IHttpClientFactory clients)
 {
-    public static readonly string[] Services = ["auth", "profile", "skills", "recommendations", "market"];
+    public static readonly string[] Services = ["auth", "profile", "skills", "recommendations", "market", "vacancies"];
 
     public static void Register(WebApplicationBuilder builder)
     {

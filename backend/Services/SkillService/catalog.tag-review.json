@@ -1,0 +1,1734 @@
+{
+  "schemaVersion": 1,
+  "basis": "Latest completed HH corpus, 1648 vacancies; manual whole-tag decisions, not fuzzy matching",
+  "preserved": [
+    "existing codes",
+    "existing names",
+    "existing directions",
+    "existing basicFor",
+    "existing synonyms"
+  ],
+  "decisions": [
+    {
+      "term": "Системный анализ",
+      "vacancies": 171,
+      "directions": {
+        "analyst": 171
+      },
+      "decision": "new-skill",
+      "code": "system-analysis"
+    },
+    {
+      "term": "Бизнес-анализ",
+      "vacancies": 69,
+      "directions": {
+        "analyst": 69
+      },
+      "decision": "new-skill",
+      "code": "business-analysis"
+    },
+    {
+      "term": "Atlassian Jira",
+      "vacancies": 56,
+      "directions": {
+        "analyst": 31,
+        "csharp": 2,
+        "qa": 23
+      },
+      "decision": "alias",
+      "code": "jira"
+    },
+    {
+      "term": "QA",
+      "vacancies": 49,
+      "directions": {
+        "analyst": 5,
+        "qa": 44
+      },
+      "decision": "new-skill",
+      "code": "quality-assurance"
+    },
+    {
+      "term": "Atlassian Confluence",
+      "vacancies": 45,
+      "directions": {
+        "analyst": 32,
+        "csharp": 1,
+        "qa": 12
+      },
+      "decision": "alias",
+      "code": "confluence"
+    },
+    {
+      "term": "Test case",
+      "vacancies": 29,
+      "directions": {
+        "analyst": 1,
+        "qa": 28
+      },
+      "decision": "alias",
+      "code": "test-cases"
+    },
+    {
+      "term": "Точность и внимательность к деталям",
+      "vacancies": 28,
+      "directions": {
+        "qa": 28
+      },
+      "decision": "alias",
+      "code": "attention-to-detail"
+    },
+    {
+      "term": "JSON API",
+      "vacancies": 25,
+      "directions": {
+        "analyst": 15,
+        "csharp": 1,
+        "qa": 9
+      },
+      "decision": "new-skill",
+      "code": "json-api"
+    },
+    {
+      "term": "Моделирование бизнес процессов",
+      "vacancies": 24,
+      "directions": {
+        "analyst": 24
+      },
+      "decision": "alias",
+      "code": "business-processes"
+    },
+    {
+      "term": "Работа с большим объемом информации",
+      "vacancies": 23,
+      "directions": {
+        "analyst": 7,
+        "qa": 16
+      },
+      "decision": "new-skill",
+      "code": "information-processing"
+    },
+    {
+      "term": "1С",
+      "vacancies": 19,
+      "directions": {
+        "analyst": 13,
+        "qa": 6
+      },
+      "decision": "new-skill",
+      "code": "onec"
+    },
+    {
+      "term": "Системная интеграция",
+      "vacancies": 17,
+      "directions": {
+        "analyst": 16,
+        "qa": 1
+      },
+      "decision": "alias",
+      "code": "systems-integration"
+    },
+    {
+      "term": "1С: Документооборот",
+      "vacancies": 16,
+      "directions": {
+        "analyst": 14,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "onec-document-management"
+    },
+    {
+      "term": "Android",
+      "vacancies": 16,
+      "directions": {
+        "qa": 16
+      },
+      "decision": "new-skill",
+      "code": "android"
+    },
+    {
+      "term": "JUnit",
+      "vacancies": 16,
+      "directions": {
+        "qa": 16
+      },
+      "decision": "new-skill",
+      "code": "junit"
+    },
+    {
+      "term": "Анализ данных",
+      "vacancies": 15,
+      "directions": {
+        "analyst": 11,
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "data-analysis"
+    },
+    {
+      "term": "Bash",
+      "vacancies": 14,
+      "directions": {
+        "analyst": 3,
+        "qa": 11
+      },
+      "decision": "new-skill",
+      "code": "bash"
+    },
+    {
+      "term": "Умение работать в коллективе",
+      "vacancies": 14,
+      "directions": {
+        "qa": 14
+      },
+      "decision": "alias",
+      "code": "teamwork"
+    },
+    {
+      "term": "Selenide",
+      "vacancies": 14,
+      "directions": {
+        "qa": 14
+      },
+      "decision": "new-skill",
+      "code": "selenide"
+    },
+    {
+      "term": "TestNG",
+      "vacancies": 14,
+      "directions": {
+        "qa": 14
+      },
+      "decision": "new-skill",
+      "code": "testng"
+    },
+    {
+      "term": "Разработка инструкций",
+      "vacancies": 13,
+      "directions": {
+        "analyst": 7,
+        "qa": 6
+      },
+      "decision": "new-skill",
+      "code": "instructions"
+    },
+    {
+      "term": "1С: Предприятие 8",
+      "vacancies": 13,
+      "directions": {
+        "analyst": 8,
+        "qa": 5
+      },
+      "decision": "new-skill",
+      "code": "onec-enterprise8"
+    },
+    {
+      "term": "Разработка бизнес-требований",
+      "vacancies": 13,
+      "directions": {
+        "analyst": 13
+      },
+      "decision": "new-skill",
+      "code": "business-requirements"
+    },
+    {
+      "term": "Selenium IDE",
+      "vacancies": 13,
+      "directions": {
+        "qa": 13
+      },
+      "decision": "new-skill",
+      "code": "selenium-ide"
+    },
+    {
+      "term": "PlantUML",
+      "vacancies": 12,
+      "directions": {
+        "analyst": 12
+      },
+      "decision": "new-skill",
+      "code": "plantuml"
+    },
+    {
+      "term": "Техническая документация",
+      "vacancies": 12,
+      "directions": {
+        "analyst": 3,
+        "qa": 9
+      },
+      "decision": "new-skill",
+      "code": "technical-documentation"
+    },
+    {
+      "term": "Grafana",
+      "vacancies": 12,
+      "directions": {
+        "analyst": 3,
+        "csharp": 3,
+        "qa": 6
+      },
+      "decision": "new-skill",
+      "code": "grafana"
+    },
+    {
+      "term": "Сбор и анализ информации",
+      "vacancies": 12,
+      "directions": {
+        "analyst": 8,
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "information-analysis"
+    },
+    {
+      "term": "Разработка пользовательской документации",
+      "vacancies": 12,
+      "directions": {
+        "analyst": 12
+      },
+      "decision": "new-skill",
+      "code": "user-documentation"
+    },
+    {
+      "term": "STLC",
+      "vacancies": 12,
+      "directions": {
+        "qa": 12
+      },
+      "decision": "new-skill",
+      "code": "stlc"
+    },
+    {
+      "term": "Деловая коммуникация",
+      "vacancies": 11,
+      "directions": {
+        "analyst": 4,
+        "qa": 7
+      },
+      "decision": "alias",
+      "code": "communication"
+    },
+    {
+      "term": "ГОСТ 34",
+      "vacancies": 11,
+      "directions": {
+        "analyst": 11
+      },
+      "decision": "new-skill",
+      "code": "gost34"
+    },
+    {
+      "term": "TCP/IP",
+      "vacancies": 11,
+      "directions": {
+        "analyst": 3,
+        "qa": 8
+      },
+      "decision": "new-skill",
+      "code": "tcp-ip"
+    },
+    {
+      "term": "Тестирование пользовательского интерфейса",
+      "vacancies": 11,
+      "directions": {
+        "qa": 11
+      },
+      "decision": "alias",
+      "code": "ui-testing"
+    },
+    {
+      "term": "Работа с базами данных",
+      "vacancies": 10,
+      "directions": {
+        "analyst": 8,
+        "qa": 2
+      },
+      "decision": "alias",
+      "code": "databases"
+    },
+    {
+      "term": "Xsd",
+      "vacancies": 10,
+      "directions": {
+        "analyst": 7,
+        "csharp": 2,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "xsd"
+    },
+    {
+      "term": "TestRail",
+      "vacancies": 10,
+      "directions": {
+        "qa": 10
+      },
+      "decision": "new-skill",
+      "code": "testrail"
+    },
+    {
+      "term": "Системное тестирование",
+      "vacancies": 10,
+      "directions": {
+        "qa": 10
+      },
+      "decision": "new-skill",
+      "code": "system-testing"
+    },
+    {
+      "term": "iOS",
+      "vacancies": 10,
+      "directions": {
+        "qa": 10
+      },
+      "decision": "new-skill",
+      "code": "ios"
+    },
+    {
+      "term": "Оптимизация бизнес-процессов",
+      "vacancies": 9,
+      "directions": {
+        "analyst": 9
+      },
+      "decision": "new-skill",
+      "code": "business-process-optimization"
+    },
+    {
+      "term": "Waterfall",
+      "vacancies": 9,
+      "directions": {
+        "analyst": 9
+      },
+      "decision": "new-skill",
+      "code": "waterfall"
+    },
+    {
+      "term": "ERP-системы на базе 1С",
+      "vacancies": 9,
+      "directions": {
+        "analyst": 8,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-erp-systems"
+    },
+    {
+      "term": "Разработка технической документации",
+      "vacancies": 9,
+      "directions": {
+        "analyst": 1,
+        "qa": 8
+      },
+      "decision": "new-skill",
+      "code": "technical-documentation"
+    },
+    {
+      "term": "Smoke-тестирование",
+      "vacancies": 9,
+      "directions": {
+        "qa": 9
+      },
+      "decision": "new-skill",
+      "code": "smoke-testing"
+    },
+    {
+      "term": "Разработка функциональных требований",
+      "vacancies": 8,
+      "directions": {
+        "analyst": 8
+      },
+      "decision": "new-skill",
+      "code": "functional-requirements"
+    },
+    {
+      "term": "Use Case Analysis",
+      "vacancies": 8,
+      "directions": {
+        "analyst": 8
+      },
+      "decision": "new-skill",
+      "code": "use-case-analysis"
+    },
+    {
+      "term": "SoapUI",
+      "vacancies": 8,
+      "directions": {
+        "analyst": 3,
+        "qa": 5
+      },
+      "decision": "new-skill",
+      "code": "soapui"
+    },
+    {
+      "term": "Android Studio",
+      "vacancies": 8,
+      "directions": {
+        "qa": 8
+      },
+      "decision": "new-skill",
+      "code": "android-studio"
+    },
+    {
+      "term": "Анализ бизнес-процессов",
+      "vacancies": 7,
+      "directions": {
+        "analyst": 7
+      },
+      "decision": "new-skill",
+      "code": "business-process-analysis"
+    },
+    {
+      "term": "1С программирование",
+      "vacancies": 7,
+      "directions": {
+        "analyst": 7
+      },
+      "decision": "new-skill",
+      "code": "onec-programming"
+    },
+    {
+      "term": "IDEF0",
+      "vacancies": 7,
+      "directions": {
+        "analyst": 7
+      },
+      "decision": "new-skill",
+      "code": "idef0"
+    },
+    {
+      "term": "Деловое общение",
+      "vacancies": 7,
+      "directions": {
+        "analyst": 3,
+        "qa": 4
+      },
+      "decision": "alias",
+      "code": "communication"
+    },
+    {
+      "term": "Тестирование ПО",
+      "vacancies": 7,
+      "directions": {
+        "qa": 7
+      },
+      "decision": "alias",
+      "code": "testing"
+    },
+    {
+      "term": "Wireshark",
+      "vacancies": 7,
+      "directions": {
+        "qa": 7
+      },
+      "decision": "new-skill",
+      "code": "wireshark"
+    },
+    {
+      "term": "Работа с требованиями",
+      "vacancies": 7,
+      "directions": {
+        "qa": 7
+      },
+      "decision": "alias",
+      "code": "requirements-analysis"
+    },
+    {
+      "term": "Тестирование стабильности",
+      "vacancies": 7,
+      "directions": {
+        "qa": 7
+      },
+      "decision": "new-skill",
+      "code": "stability-testing"
+    },
+    {
+      "term": "Kibana",
+      "vacancies": 7,
+      "directions": {
+        "qa": 7
+      },
+      "decision": "new-skill",
+      "code": "kibana"
+    },
+    {
+      "term": "1С: Управление Холдингом",
+      "vacancies": 6,
+      "directions": {
+        "analyst": 6
+      },
+      "decision": "new-skill",
+      "code": "onec-holding-management"
+    },
+    {
+      "term": "Документирование бизнес-требований",
+      "vacancies": 6,
+      "directions": {
+        "analyst": 6
+      },
+      "decision": "new-skill",
+      "code": "business-requirements-documentation"
+    },
+    {
+      "term": "ETL",
+      "vacancies": 6,
+      "directions": {
+        "analyst": 4,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "etl"
+    },
+    {
+      "term": "GitLab CI",
+      "vacancies": 6,
+      "directions": {
+        "csharp": 2,
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "gitlab-ci"
+    },
+    {
+      "term": "Appium",
+      "vacancies": 6,
+      "directions": {
+        "qa": 6
+      },
+      "decision": "new-skill",
+      "code": "appium"
+    },
+    {
+      "term": "Написание автотестов",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 1,
+        "qa": 4
+      },
+      "decision": "alias",
+      "code": "automated-testing"
+    },
+    {
+      "term": "C4",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 5
+      },
+      "decision": "new-skill",
+      "code": "c4-model"
+    },
+    {
+      "term": "База данных: Oracle",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 4,
+        "qa": 1
+      },
+      "decision": "alias",
+      "code": "oracle"
+    },
+    {
+      "term": "1C: ERP",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 3,
+        "csharp": 1,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-erp"
+    },
+    {
+      "term": "Автоматизация бизнес-процессов",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 5
+      },
+      "decision": "new-skill",
+      "code": "business-process-automation"
+    },
+    {
+      "term": "NoSQL",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 4,
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "nosql"
+    },
+    {
+      "term": "ERP",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 4,
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "erp"
+    },
+    {
+      "term": "Prometheus",
+      "vacancies": 5,
+      "directions": {
+        "analyst": 1,
+        "csharp": 3,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "prometheus"
+    },
+    {
+      "term": "Тестирование Android",
+      "vacancies": 5,
+      "directions": {
+        "qa": 5
+      },
+      "decision": "new-skill",
+      "code": "android-testing"
+    },
+    {
+      "term": "Check-list",
+      "vacancies": 5,
+      "directions": {
+        "qa": 5
+      },
+      "decision": "alias",
+      "code": "checklists"
+    },
+    {
+      "term": "Zephyr Scale",
+      "vacancies": 5,
+      "directions": {
+        "qa": 5
+      },
+      "decision": "new-skill",
+      "code": "zephyr-scale"
+    },
+    {
+      "term": "Xcode",
+      "vacancies": 5,
+      "directions": {
+        "qa": 5
+      },
+      "decision": "new-skill",
+      "code": "xcode"
+    },
+    {
+      "term": "web тестирование",
+      "vacancies": 5,
+      "directions": {
+        "qa": 5
+      },
+      "decision": "alias",
+      "code": "web-testing"
+    },
+    {
+      "term": "Кроссплатформенное тестирование",
+      "vacancies": 5,
+      "directions": {
+        "qa": 5
+      },
+      "decision": "new-skill",
+      "code": "crossplatform-testing"
+    },
+    {
+      "term": "1С: Зарплата и управление персоналом",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "onec-payroll-hr"
+    },
+    {
+      "term": "Написание технических заданий",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "alias",
+      "code": "technical-specifications"
+    },
+    {
+      "term": "1С: Бухгалтерия",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "onec-accounting"
+    },
+    {
+      "term": "Разработка нефункциональных требований",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "nonfunctional-requirements"
+    },
+    {
+      "term": "оформление документации",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 1,
+        "qa": 3
+      },
+      "decision": "alias",
+      "code": "documentation"
+    },
+    {
+      "term": "GraphQL",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 2,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "graphql"
+    },
+    {
+      "term": "1С: Управление Производственным Предприятием",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 3,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-manufacturing"
+    },
+    {
+      "term": "ГОСТ 19",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "gost19"
+    },
+    {
+      "term": "DataLens",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "datalens"
+    },
+    {
+      "term": "Olap (online analytical processing)",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "olap"
+    },
+    {
+      "term": "Cognos BI",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "cognos"
+    },
+    {
+      "term": "QlikSense",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "qlik-sense"
+    },
+    {
+      "term": "Битрикс24",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "alias",
+      "code": "bitrix24"
+    },
+    {
+      "term": "DWH",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 3,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "dwh"
+    },
+    {
+      "term": "Приемочное тестирование",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "acceptance-testing"
+    },
+    {
+      "term": "Redmine",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 1,
+        "qa": 3
+      },
+      "decision": "new-skill",
+      "code": "redmine"
+    },
+    {
+      "term": "Camunda",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 3,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "camunda"
+    },
+    {
+      "term": "Управление бэклогом",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 4
+      },
+      "decision": "new-skill",
+      "code": "backlog-management"
+    },
+    {
+      "term": "Airflow",
+      "vacancies": 4,
+      "directions": {
+        "analyst": 2,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "airflow"
+    },
+    {
+      "term": "Code Review",
+      "vacancies": 4,
+      "directions": {
+        "csharp": 2,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "code-review"
+    },
+    {
+      "term": "Cucumber",
+      "vacancies": 4,
+      "directions": {
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "cucumber"
+    },
+    {
+      "term": "Тестирование игр",
+      "vacancies": 4,
+      "directions": {
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "game-testing"
+    },
+    {
+      "term": "Тестирование безопасности",
+      "vacancies": 4,
+      "directions": {
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "security-testing"
+    },
+    {
+      "term": "Кроссбраузерное тестирование",
+      "vacancies": 4,
+      "directions": {
+        "qa": 4
+      },
+      "decision": "new-skill",
+      "code": "crossbrowser-testing"
+    },
+    {
+      "term": "Тестирование разработанного функционала",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 3
+      },
+      "decision": "alias",
+      "code": "testing"
+    },
+    {
+      "term": "1С: ERP Управление предприятием",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 3
+      },
+      "decision": "new-skill",
+      "code": "onec-erp"
+    },
+    {
+      "term": "1C: Бухгалтерия",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 3
+      },
+      "decision": "new-skill",
+      "code": "onec-accounting"
+    },
+    {
+      "term": "Insomnia",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 1,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "insomnia"
+    },
+    {
+      "term": "Elasticsearch",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 2,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "elasticsearch"
+    },
+    {
+      "term": "Сбор и анализ требований",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 3
+      },
+      "decision": "alias",
+      "code": "requirements-analysis"
+    },
+    {
+      "term": "1С: Предприятие",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 2,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-enterprise"
+    },
+    {
+      "term": "Проектирование интеграций",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 3
+      },
+      "decision": "new-skill",
+      "code": "integration-design"
+    },
+    {
+      "term": "User Flow",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 2,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "user-flow"
+    },
+    {
+      "term": "WMS",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 1,
+        "csharp": 1,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "wms"
+    },
+    {
+      "term": "Miro",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 3
+      },
+      "decision": "new-skill",
+      "code": "miro"
+    },
+    {
+      "term": "YouTrack",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 2,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "youtrack"
+    },
+    {
+      "term": "IDEF",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 2,
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "idef"
+    },
+    {
+      "term": "VueJS",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 1,
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "vue"
+    },
+    {
+      "term": "PL/SQL",
+      "vacancies": 3,
+      "directions": {
+        "analyst": 2,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "plsql"
+    },
+    {
+      "term": "Unity",
+      "vacancies": 3,
+      "directions": {
+        "csharp": 1,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "unity"
+    },
+    {
+      "term": "Modbus",
+      "vacancies": 3,
+      "directions": {
+        "csharp": 1,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "modbus"
+    },
+    {
+      "term": "GitHub",
+      "vacancies": 3,
+      "directions": {
+        "csharp": 1,
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "github"
+    },
+    {
+      "term": "T-SQL",
+      "vacancies": 3,
+      "directions": {
+        "csharp": 3
+      },
+      "decision": "new-skill",
+      "code": "tsql"
+    },
+    {
+      "term": "OpenShift",
+      "vacancies": 3,
+      "directions": {
+        "qa": 3
+      },
+      "decision": "new-skill",
+      "code": "openshift"
+    },
+    {
+      "term": "Сквозное тестирование",
+      "vacancies": 3,
+      "directions": {
+        "qa": 3
+      },
+      "decision": "new-skill",
+      "code": "e2e-testing"
+    },
+    {
+      "term": "Ethernet",
+      "vacancies": 3,
+      "directions": {
+        "qa": 3
+      },
+      "decision": "new-skill",
+      "code": "ethernet"
+    },
+    {
+      "term": "Составление баг-репортов",
+      "vacancies": 3,
+      "directions": {
+        "qa": 3
+      },
+      "decision": "alias",
+      "code": "bug-reports"
+    },
+    {
+      "term": "Cypress",
+      "vacancies": 3,
+      "directions": {
+        "qa": 3
+      },
+      "decision": "new-skill",
+      "code": "cypress"
+    },
+    {
+      "term": "Тестирование разработок",
+      "vacancies": 2,
+      "directions": {
+        "analyst": 2
+      },
+      "decision": "alias",
+      "code": "testing"
+    },
+    {
+      "term": "1С: Управление холдингом",
+      "vacancies": 2,
+      "directions": {
+        "analyst": 2
+      },
+      "decision": "new-skill",
+      "code": "onec-holding-management"
+    },
+    {
+      "term": "WMS-системы",
+      "vacancies": 2,
+      "directions": {
+        "analyst": 2
+      },
+      "decision": "new-skill",
+      "code": "wms"
+    },
+    {
+      "term": "Оптимизация бизнес процессов",
+      "vacancies": 2,
+      "directions": {
+        "analyst": 2
+      },
+      "decision": "new-skill",
+      "code": "business-process-optimization"
+    },
+    {
+      "term": "System Analysis",
+      "vacancies": 2,
+      "directions": {
+        "analyst": 2
+      },
+      "decision": "new-skill",
+      "code": "system-analysis"
+    },
+    {
+      "term": "1С: ERP",
+      "vacancies": 2,
+      "directions": {
+        "analyst": 1,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-erp"
+    },
+    {
+      "term": "Angular",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "angular"
+    },
+    {
+      "term": "WCF",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "wcf"
+    },
+    {
+      "term": "FTP",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "ftp"
+    },
+    {
+      "term": "SMB",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 1,
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "smb"
+    },
+    {
+      "term": "SFTP",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "sftp"
+    },
+    {
+      "term": "S3",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "s3"
+    },
+    {
+      "term": "ORM",
+      "vacancies": 2,
+      "directions": {
+        "csharp": 2
+      },
+      "decision": "new-skill",
+      "code": "orm"
+    },
+    {
+      "term": "TestIT",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "testit"
+    },
+    {
+      "term": "BDD",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "bdd"
+    },
+    {
+      "term": "Unix",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "unix"
+    },
+    {
+      "term": "тестирование ios",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "ios-testing"
+    },
+    {
+      "term": "Oracle Pl/SQL",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "plsql"
+    },
+    {
+      "term": "Acceptance criteria",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "acceptance-criteria"
+    },
+    {
+      "term": "Разработка документации",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "alias",
+      "code": "documentation"
+    },
+    {
+      "term": "Составление чек-листов",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "alias",
+      "code": "checklists"
+    },
+    {
+      "term": "exploratory testing",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "exploratory-testing"
+    },
+    {
+      "term": "Analytical skills",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "alias",
+      "code": "analytical-thinking"
+    },
+    {
+      "term": "Автоматизация тестов",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "alias",
+      "code": "automated-testing"
+    },
+    {
+      "term": "Исследовательское тестирование",
+      "vacancies": 2,
+      "directions": {
+        "qa": 2
+      },
+      "decision": "new-skill",
+      "code": "exploratory-testing"
+    },
+    {
+      "term": "Проектирование решений",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "solution-design"
+    },
+    {
+      "term": "Apache Airflow",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "airflow"
+    },
+    {
+      "term": "Критерии приёмки",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "acceptance-criteria"
+    },
+    {
+      "term": "Enterprise Architect",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "enterprise-architect"
+    },
+    {
+      "term": "1С:Предприятие 8",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-enterprise8"
+    },
+    {
+      "term": "1С:Управление Холдингом",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "onec-holding-management"
+    },
+    {
+      "term": "BPMSoft",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "bpmsoft"
+    },
+    {
+      "term": "1C",
+      "vacancies": 1,
+      "directions": {
+        "analyst": 1
+      },
+      "decision": "new-skill",
+      "code": "onec"
+    },
+    {
+      "term": "WinForms",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "winforms"
+    },
+    {
+      "term": "С++",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "alias",
+      "code": "cpp"
+    },
+    {
+      "term": "OLAP",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "olap"
+    },
+    {
+      "term": "ASP.NET Сore",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "alias",
+      "code": "aspnet-core"
+    },
+    {
+      "term": "Основы баз данных",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "alias",
+      "code": "databases"
+    },
+    {
+      "term": "Transact-SQL",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "tsql"
+    },
+    {
+      "term": "ASP Net.",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "alias",
+      "code": "aspnet"
+    },
+    {
+      "term": "Golang",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "go"
+    },
+    {
+      "term": "s3",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "new-skill",
+      "code": "s3"
+    },
+    {
+      "term": "EF",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "alias",
+      "code": "entity-framework"
+    },
+    {
+      "term": "многопоточные приложения",
+      "vacancies": 1,
+      "directions": {
+        "csharp": 1
+      },
+      "decision": "alias",
+      "code": "multithreading"
+    },
+    {
+      "term": "Docker-контейнеров",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "alias",
+      "code": "docker"
+    },
+    {
+      "term": "Тестирование GUI",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "alias",
+      "code": "ui-testing"
+    },
+    {
+      "term": "Test IT",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "testit"
+    },
+    {
+      "term": "WebSocket",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "websocket"
+    },
+    {
+      "term": "разработка тестовой документации",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "alias",
+      "code": "test-documentation"
+    },
+    {
+      "term": "Browser Developer Tools",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "alias",
+      "code": "devtools"
+    },
+    {
+      "term": "Smoke Testing",
+      "vacancies": 1,
+      "directions": {
+        "qa": 1
+      },
+      "decision": "new-skill",
+      "code": "smoke-testing"
+    }
+  ],
+  "deferred": [
+    {
+      "terms": [
+        "Контроль качества",
+        "Управление качеством",
+        "Контроль качества продукции"
+      ],
+      "reason": "Не отождествлять промышленный контроль качества с тестированием ПО."
+    },
+    {
+      "terms": [
+        "Городское ориентирование",
+        "Мастер быстрого фото",
+        "Детектор новых локаций в городе"
+      ],
+      "reason": "Не относятся к навыкам поддерживаемых IT-направлений."
+    },
+    {
+      "terms": [
+        "C/C++",
+        "C#/.NET",
+        "xUnit / NUnit",
+        "XML/XSD",
+        "RabbitMQ и MassTransit",
+        "DRY, KISS, DDD"
+      ],
+      "reason": "Составной тег нельзя свести к одному навыку без потери второй части; разбиение требует отдельного правила."
+    },
+    {
+      "terms": [
+        "IT",
+        "ИТ",
+        "Сore",
+        "SQ",
+        "QA / QC",
+        "Тестировщик",
+        "Обучение и развитие",
+        "Мотивация"
+      ],
+      "reason": "Слишком общий термин, роль, неоднозначное сокращение или неясный смысл; не угадывать соответствие."
+    }
+  ],
+  "notes": [
+    "JSON API сохранён отдельным навыком; не объединён с REST API, JSON или спецификацией JSON:API.",
+    "Семейство 1С, платформа 1С:Предприятие и её версия 8 имеют отдельные коды."
+  ],
+  "summary": {
+    "catalogSkillsBefore": 150,
+    "catalogSkillsAfter": 267,
+    "newSkills": 117,
+    "updatedSkills": 29,
+    "matchedPreviouslyUnknownTagNames": 175,
+    "fixedCorpusVacancies": 1648,
+    "acceptedBefore": 121,
+    "acceptedAfter": 352,
+    "emptyTagLists": 665,
+    "stillUnresolved": 631,
+    "method": "hh-key-skills-v1 on the same saved corpus; acceptance, not independent accuracy"
+  },
+  "sourceCatalogVersion": 23,
+  "appliedCatalogVersion": 24,
+  "sourceCorpusSha256": "6c5a5ad616bd4a50bf9a7e690c8772455c168eb2f1db6130ce11be9364d95dbc",
+  "liveCollectionAfterImport": {
+    "published": 1637,
+    "duplicateIdsSkipped": 3,
+    "failed": 0,
+    "catalogVersion": 24,
+    "recognized": 350,
+    "directions": {
+      "csharp": {
+        "stored": 86,
+        "recognized": 39
+      },
+      "analyst": {
+        "stored": 600,
+        "recognized": 175
+      },
+      "qa": {
+        "stored": 951,
+        "recognized": 136
+      }
+    },
+    "note": "New HH collection; composition differs from the fixed before/after corpus."
+  }
+}

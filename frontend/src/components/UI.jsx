@@ -30,7 +30,7 @@ export const Link = ({ to, children, className = "", ...props }) => (
 export const TypeTag = ({ type = "required" }) => (
   <span className={`tag tag-${type}`}><Term name={type}>{requirementTypes[type]}</Term></span>
 );
-export function RequirementLegend() {
+export function RequirementLegend({ keySkillsOnly = true }) {
   return (
     <section
       className="panel requirement-legend"
@@ -38,10 +38,11 @@ export function RequirementLegend() {
     >
       <h2><Term name="classification" /></h2>
       <div className="legend-tags">
-        {Object.keys(requirementTypes).map((type) => (
+        {(keySkillsOnly ? ["required"] : Object.keys(requirementTypes)).map((type) => (
           <TypeTag key={type} type={type} />
         ))}
       </div>
+      {keySkillsOnly && <p className="small">Расчёт по списку ключевых навыков HH. Для охвата нужно изучить все навыки из этого списка. HH не разделяет их на обязательные и желательные; требования из описания здесь не учитываются.</p>}
     </section>
   );
 }

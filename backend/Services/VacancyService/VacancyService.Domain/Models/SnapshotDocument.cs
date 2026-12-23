@@ -2,7 +2,8 @@ namespace VacancyService.Domain.Models;
 
 // HTTP contract consumed by RecommendationService. No employer descriptions or quotes.
 public sealed record SnapshotDocument(int SchemaVersion, string SnapshotId,
-    DateTimeOffset CollectedAt, SnapshotVacancy[] Vacancies);
+    DateTimeOffset CollectedAt, SnapshotVacancy[] Vacancies,
+    string? ClassifierVersion = null, long? CatalogVersion = null);
 
 public sealed record SnapshotVacancy(string Id, string Direction, string Title, string Level,
     string Region, bool Remote, string[] Required, string[] Desired, string[] Mentioned,

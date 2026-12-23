@@ -6,7 +6,8 @@ namespace MarketAnalyticsService.Domain;
 // Contracts of the HTTP sources; no references to another service's projects or database.
 public sealed record MarketVacancy(string Id, string Direction, string Level, string Region, bool Remote,
     string[] Required, string[] Desired, string[] Mentioned, bool StructureRecognized = true, bool Excluded = false);
-public sealed record MarketSnapshot(int SchemaVersion, string SnapshotId, DateTimeOffset CollectedAt, MarketVacancy[] Vacancies);
+public sealed record MarketSnapshot(int SchemaVersion, string SnapshotId, DateTimeOffset CollectedAt, MarketVacancy[] Vacancies,
+    string? ClassifierVersion = null, long? CatalogVersion = null);
 public sealed record MarketSkill(string Code, string Name, string[] Synonyms, string[] Directions);
 public sealed record MarketCatalog(int SchemaVersion, long Version, MarketSkill[] Skills);
 public sealed record SkillFrequency(string Skill, string Category, int Count, int? Delta);
@@ -15,7 +16,7 @@ public sealed record MarketTrend(string SnapshotId, DateTimeOffset Date, TrendVa
 public sealed record MarketStatistics(string Direction, string Source, long CatalogVersion, string SnapshotId,
     DateTimeOffset SnapshotDate, DateTimeOffset? PreviousSnapshotDate, int UpdateIntervalDays,
     int Total, int ExcludedVacancies, int UnspecifiedLevelCount, string[] Regions,
-    SkillFrequency[] Ranking, MarketTrend[] Trends);
+    SkillFrequency[] Ranking, MarketTrend[] Trends, string? ClassifierVersion = null);
 
 public static partial class MarketCalculator
 {
@@ -54,9 +55,15 @@ public static partial class MarketCalculator
         }
         var snapshots = history.OrderByDescending(snapshot => snapshot.CollectedAt).ThenByDescending(snapshot => snapshot.SnapshotId, StringComparer.Ordinal).ToArray();
         var current = snapshots[0];
+        // A new extraction policy/catalogue changes the measured population, not the market.
+        // Start a new trend series instead of reporting that change as demand growth.
+        snapshots = snapshots.Where(snapshot => snapshot.ClassifierVersion == current.ClassifierVersion &&
+            snapshot.CatalogVersion == current.CatalogVersion).ToArray();
         var counts = snapshots.Select(Count).ToArray();
         var categories = new[] { "required", "desired", "mentioned" };
-        var ranking = catalog.Skills.Where(skill => skill.Directions.Contains(direction) && skill.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+        // Demand is established by this direction's vacancies, even if a skill's
+        // manually curated catalogue directions have not been updated yet.
+        var ranking = catalog.Skills.Where(skill => skill.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Select(skill =>
             {
                 var category = type == "all" ? categories.OrderByDescending(category => counts[0].GetValueOrDefault((skill.Name, category))).First() : type;
@@ -72,6 +79,6 @@ public static partial class MarketCalculator
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return new(direction, "vacancy-service", catalog.Version, current.SnapshotId, current.CollectedAt,
             snapshots.Length > 1 ? snapshots[1].CollectedAt : null, 5, scope.Count(Eligible), scope.Count(job => !Eligible(job)),
-            current.Vacancies.Count(job => job.Direction == direction && job.Level == "unspecified" && InRegion(job)), regions, ranking, trends);
+            current.Vacancies.Count(job => job.Direction == direction && job.Level == "unspecified" && InRegion(job)), regions, ranking, trends, current.ClassifierVersion);
     }
 }

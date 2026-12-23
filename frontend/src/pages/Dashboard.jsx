@@ -78,14 +78,14 @@ export default function Dashboard({ profile, update, result, processing, blocked
           Интервал обновления срезов — {result.updateIntervalDays} дней.
         </p>
       </section>
-      {result.excludedVacancies > 0 && <p className="notice">Исключено из расчёта: {vacancyText(result.excludedVacancies)} — требования не распознаны либо установлена пометка исключения.</p>}
+      {result.excludedVacancies > 0 && <p className="notice">Исключено из расчёта: {vacancyText(result.excludedVacancies)} — список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена.</p>}
       {!noSkills && (
         <div className="metrics">
           <section className="metric metric-primary">
             <h2>
               <Term name="coverage" /> · {covered} из {jobs.length}
             </h2>
-            <p>{percent(covered, jobs.length)} · обязательные навыки изучены</p>
+            <p>{percent(covered, jobs.length)} · ключевые навыки изучены</p>
           </section>
           <section className="metric metric-dark">
             <h2><Term name="minimum" /></h2>
@@ -93,8 +93,8 @@ export default function Dashboard({ profile, update, result, processing, blocked
               {!jobs.length
                 ? "Нет данных"
                 : minimum === null
-                  ? "Все требования закрыты"
-                  : `Недостающих обязательных навыков: ${minimum}`}
+                  ? "Все ключевые навыки изучены"
+                  : `Недостающих ключевых навыков: ${minimum}`}
             </p>
           </section>
           <section className="metric">
@@ -445,7 +445,7 @@ function LayerPanel({ total, values, selected, choose, processing }) {
     >
       <h2><Term name="layers" /></h2>
       <p className="small">
-        <Term name="layer" /> — число недостающих обязательных навыков. Например, слой 2: для
+        <Term name="layer" /> — число недостающих ключевых навыков. Например, слой 2: для
         каждой вакансии не хватает двух навыков.
       </p>
       {!values.length ? (

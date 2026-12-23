@@ -33,6 +33,8 @@ before(async () => {
     const data = structuredClone(snapshots);
     if (mode === 'invalid') data[0].vacancies[0].required = null;
     if (mode === 'wrong-direction') data[0].vacancies[0].direction = 'qa';
+    if (mode === 'new-classifier') data[0].classifierVersion = 'hh-key-skills-v1';
+    if (mode === 'new-catalog') data[0].catalogVersion = 8;
     response.end(JSON.stringify(direction !== 'analyst' || mode === 'absent' ? [] :
       mode === 'empty' ? [{ ...data[0], vacancies: [] }] : mode === 'single' ? data.slice(0, 1) : data));
   });
@@ -87,11 +89,33 @@ test('Level, region, requirement type and search filters apply on the server', a
   const empty = await (await get('?region=' + encodeURIComponent('Владивосток'))).json();
   assert.equal(empty.total, 0); assert.deepEqual(empty.ranking, []);
 });
+test('Observed demand is counted even when catalogue directions have not been curated yet', async () => {
+  const git = catalog.skills.find(skill => skill.code === 'git');
+  const previous = git.directions;
+  git.directions = ['qa'];
+  try {
+    const value = await (await get('?q=git')).json();
+    assert.deepEqual(value.ranking, [{ skill: 'Git', category: 'mentioned', count: 2, delta: 2 }]);
+    assert.deepEqual(value.trends.map(item => item.values[0].count), [0, 2]);
+    const empty = await (await get('?q=git&region=' + encodeURIComponent('Владивосток'))).json();
+    assert.deepEqual(empty.ranking, [], 'catalogue presence alone must not invent demand');
+  } finally { git.directions = previous; }
+});
 test('A single completed snapshot has no invented comparison', async () => {
   mode = 'single';
   const value = await (await get()).json();
   assert.equal(value.previousSnapshotDate, null); assert.equal(value.trends.length, 1);
   assert.ok(value.ranking.every(item => item.delta === null)); mode = 'ok';
+});
+test('Changing the extraction policy or catalogue starts a new trend series', async () => {
+  for (mode of ['new-classifier', 'new-catalog']) {
+    const value = await (await get()).json();
+    assert.equal(value.total, 3);
+    assert.equal(value.previousSnapshotDate, null);
+    assert.deepEqual(value.trends.map(item => item.snapshotId), ['new']);
+    assert.ok(value.ranking.every(item => item.delta === null));
+  }
+  mode = 'ok';
 });
 test('Missing snapshots are unavailable; a completed empty snapshot is valid', async () => {
   mode = 'absent'; assert.equal((await get()).status, 503);

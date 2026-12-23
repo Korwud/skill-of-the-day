@@ -67,7 +67,7 @@ export default function SkillDialog({
                     <span className="small muted">{job.id}{selection.source === "demo" ? " · демо" : " · ссылка недоступна"}</span>
                   )}
                 </div>
-                <p className="small">Обязательные навыки вакансии</p>
+                <p className="small">Ключевые навыки вакансии</p>
                 <ul className="required-skills">
                   {job.required.map((required) => (
                     <li

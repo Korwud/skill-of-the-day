@@ -27,8 +27,8 @@ function MarketCard({ direction, level }) {
         <div><strong>{item.skill}</strong><TypeTag type={item.category} /></div>
         <span className="market-count"><span className="sr-only">{countLabel(item.category)}: </span>{item.count}</span>
       </div>)}
-      {!data.ranking.length && <p className="empty-message">Для выбранного уровня пока нет распознанных требований.</p>}
-      {data.excludedVacancies > 0 && <p className="small muted">Не учтено вакансий: {data.excludedVacancies}. Требования не распознаны либо вакансия исключена.</p>}
+      {!data.ranking.length && <p className="empty-message">Для выбранного уровня пока нет учтённых ключевых навыков.</p>}
+      {data.excludedVacancies > 0 && <p className="small muted">Не учтено вакансий: {data.excludedVacancies}. Список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена.</p>}
     </>}
   </article>;
 }
@@ -123,7 +123,9 @@ export function Market() {
   const [regions, setRegions] = useState([]);
   const state = useMarketData({ direction, level, region, type, query });
   const { data } = state;
+  const keySkillsOnly = data?.classifierVersion === "hh-key-skills-v1";
   useEffect(() => { if (data) setRegions(data.regions); }, [data]);
+  useEffect(() => { if (keySkillsOnly && type !== "all") setType("all"); }, [keySkillsOnly, type]);
   return <section className="container page">
     <h1>Какие навыки нужны работодателям</h1>
     {data && <div className="market-summary">
@@ -139,14 +141,14 @@ export function Market() {
         {[...new Set([...regions, ...(region !== "all" ? [region] : [])])].map(value => <option key={value}>{value}</option>)}
       </select></label>
       <LevelSelect value={level} onChange={setLevel} />
-      <label><span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
+      {!keySkillsOnly && <label><span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
         <select aria-label="Тип требования" value={type} onChange={event => setType(event.target.value)}>
           <option value="all">Все типы требований</option>
           {Object.entries(requirementTypes).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
         </select>
-      </label>
+      </label>}
     </div>
-    <RequirementLegend />
+    <RequirementLegend keySkillsOnly={keySkillsOnly} />
     <section className="panel ranking">
       <h2>Рейтинг навыков выбранного среза</h2>
       <input type="search" aria-label="Поиск навыка" placeholder="Найти навык…" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} />
@@ -158,15 +160,15 @@ export function Market() {
           <span className="small">{item.delta === null ? "Пока один срез" : `${item.delta > 0 ? "+" : ""}${item.delta} к срезу ${marketDate(data.previousSnapshotDate)}`}</span>
           <Link to="plan" className="text-link">Учесть в плане ↗</Link>
         </article>)}
-        {!data.ranking.length && <p className="empty-message">{data.total ? "Навык не найден. Измените поиск или тип требования." : "Нет вакансий для расчёта по выбранным фильтрам."}</p>}
+        {!data.ranking.length && <p className="empty-message">{data.total ? "Навык не найден. Измените поиск." : "Нет вакансий для расчёта по выбранным фильтрам."}</p>}
       </div>}
     </section>
     {data && <>
-      {data.excludedVacancies > 0 && <p className="notice">Не учтено вакансий: {data.excludedVacancies}. Требования не распознаны либо вакансия исключена из расчёта.</p>}
+      {data.excludedVacancies > 0 && <p className="notice">Не учтено вакансий: {data.excludedVacancies}. Список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена из расчёта.</p>}
       {data.unspecifiedLevelCount > 0 && <p className="small muted">У {data.unspecifiedLevelCount} вакансий уровень не определён. Они доступны при выборе «Все уровни».</p>}
       <SkillTrends snapshots={data.trends} intervalDays={data.updateIntervalDays} />
     </>}
-    <div className="notice">Рейтинг показывает распознанные требования сохранённых вакансий HH. Персональный порядок изучения зависит от ваших навыков.</div>
+    <div className="notice">Рейтинг показывает навыки сохранённых вакансий HH. Персональный порядок изучения зависит от ваших навыков.</div>
     <div className="actions end"><Link to="plan" className="button">Перейти к персональному roadmap</Link></div>
   </section>;
 }

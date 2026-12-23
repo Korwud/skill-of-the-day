@@ -6,5 +6,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../VacancyProcessingService.Infrastructure/VacancyProcessingService.Infrastructure.csproj" />
+    <None Include="../../../SkillService/catalog.it.json" Link="catalog.it.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/requirements.gold.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

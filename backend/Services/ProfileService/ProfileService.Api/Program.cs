@@ -136,10 +136,11 @@ profiles.MapDelete("/me", async (ClaimsPrincipal user, IProfileRepository reposi
 profiles.MapGet("/catalog", async (SkillCatalogClient catalogClient, CancellationToken cancellation) =>
 {
     var catalog = await catalogClient.GetAsync(cancellation);
-    return Results.Ok(new { version = catalog.Version, directions = ProfileCatalog.Directions.ToDictionary(code => code,
+    return Results.Ok(new { version = catalog.Version, skills = catalog.Skills.Select(skill => skill.Name).ToArray(),
+        directions = ProfileCatalog.Directions.ToDictionary(code => code,
         code => catalog.Skills.Where(skill => skill.Directions.Contains(code)).Select(skill => skill.Name).ToArray()),
         levels = ProfileCatalog.Levels, regions = ProfileCatalog.Regions });
-}).WithSummary("Допустимые значения профиля; навыки поступают из SkillService.");
+}).WithSummary("Все допустимые навыки и рекомендуемые группы по направлениям из SkillService.");
 
 app.MapDelete("/internal/profiles/{id:guid}", async (Guid id, HttpContext http, IProfileRepository repository, CancellationToken cancellation) =>
 {

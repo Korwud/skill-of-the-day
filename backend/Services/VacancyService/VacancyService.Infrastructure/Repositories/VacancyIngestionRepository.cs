@@ -89,8 +89,10 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
         // vacancies exist; read metadata and records in one MVCC snapshot.
         var documents = await connection.QueryAsync<string>(new("""
             SELECT jsonb_build_object('snapshotId', s.external_id, 'collectedAt', s.collected_at AT TIME ZONE 'UTC',
-              'vacancies', COALESCE((SELECT jsonb_agg(v.payload - 'description' - 'employer' ORDER BY v.external_id)
-                FROM vacancy.vacancies v WHERE v.snapshot_id=s.id AND v.payload IS NOT NULL), '[]'::jsonb))::text
+              'vacancies', COALESCE((SELECT jsonb_agg((v.payload - 'description' - 'employer') ||
+                  jsonb_build_object('excluded',COALESCE(r.excluded,false)) ORDER BY v.external_id)
+                FROM vacancy.vacancies v LEFT JOIN vacancy.review_state r ON r.external_id=v.external_id
+                WHERE v.snapshot_id=s.id AND v.payload IS NOT NULL), '[]'::jsonb))::text
             FROM vacancy.vacancy_snapshots s
             WHERE s.direction=@Direction AND s.external_id IS NOT NULL AND s.expected_count IS NOT NULL
               AND s.expected_count=(SELECT count(*) FROM vacancy.vacancies v WHERE v.snapshot_id=s.id AND v.payload IS NOT NULL)
@@ -105,18 +107,27 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
                 message.Required, message.Desired,
                 message.Mentioned.Concat(message.StructureRecognized ? [] : message.KeySkills)
                     .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray(),
-                SafeUrl(message.Url), message.StructureRecognized)).ToArray());
+                SafeUrl(message.Url), message.StructureRecognized, message.Excluded)).ToArray(),
+                stored.Vacancies.Select(message => message.ClassifierVersion).Distinct().Count() == 1
+                    ? stored.Vacancies[0].ClassifierVersion : null,
+                stored.Vacancies.Select(message => message.CatalogVersion).Distinct().Count() == 1
+                    ? stored.Vacancies[0].CatalogVersion : null);
         }).ToArray();
     }
 
     public async Task<bool> IsReadyAsync(CancellationToken cancellation)
     {
         await using var connection = await database.OpenConnectionAsync(cancellation);
-        return await connection.ExecuteScalarAsync<bool>(new("SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='vacancy' AND table_name='vacancies' AND column_name IN ('payload', 'skills_resolved')", cancellationToken: cancellation));
+        return await connection.ExecuteScalarAsync<bool>(new("""
+            SELECT (SELECT count(*)=2 FROM information_schema.columns WHERE table_schema='vacancy'
+              AND table_name='vacancies' AND column_name IN ('payload','skills_resolved'))
+              AND to_regclass('vacancy.review_state') IS NOT NULL AND to_regclass('vacancy.review_events') IS NOT NULL
+            """, cancellationToken: cancellation));
     }
 
     private static string? SafeUrl(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo) ? uri.AbsoluteUri : null;
 
-    private sealed record StoredSnapshot(string SnapshotId, DateTimeOffset CollectedAt, VacancyProcessedMessage[] Vacancies);
+    private sealed record StoredSnapshot(string SnapshotId, DateTimeOffset CollectedAt, StoredVacancy[] Vacancies);
+    private sealed class StoredVacancy : VacancyProcessedMessage { public bool Excluded { get; set; } }
 }

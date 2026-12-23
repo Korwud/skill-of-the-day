@@ -32,7 +32,7 @@ export async function request(
   body,
   { method = "POST", authenticated = false, retry = true, service = "auth", signal } = {},
 ) {
-  const services = { auth: "auth", profile: "profile", skills: "skills", recommendations: "recommendations", market: "market" };
+  const services = { auth: "auth", profile: "profile", skills: "skills", recommendations: "recommendations", market: "market", vacancies: "vacancies" };
   if (!Object.hasOwn(services, service)) throw new Error("Неизвестный API-сервис.");
   const headers = {
     ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
@@ -49,7 +49,7 @@ export async function request(
     });
   } catch (failure) {
     if (failure.name === "AbortError") throw failure;
-    throw new Error(service === "market" ? "Статистика временно недоступна. Повторите загрузку позже." : service === "recommendations" ? "Сервис рекомендаций недоступен. Повторите попытку позже." : service === "skills" ? "Справочник навыков недоступен. Повторите попытку позже." : service === "profile" ? "Сервис профиля недоступен. Повторите попытку позже." : "Сервис авторизации недоступен. Повторите попытку позже.");
+    throw new Error(service === "vacancies" ? "Хранилище вакансий недоступно. Повторите попытку позже." : service === "market" ? "Статистика временно недоступна. Повторите загрузку позже." : service === "recommendations" ? "Сервис рекомендаций недоступен. Повторите попытку позже." : service === "skills" ? "Справочник навыков недоступен. Повторите попытку позже." : service === "profile" ? "Сервис профиля недоступен. Повторите попытку позже." : "Сервис авторизации недоступен. Повторите попытку позже.");
   }
   if (response.status === 401 && authenticated && retry) {
     try {
