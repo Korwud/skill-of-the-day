@@ -9,6 +9,7 @@ using VacancyService.Infrastructure.Configurations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using VacancyService.Api.Security;
+using VacancyService.Infrastructure.Repositories;
 
 if (args.Contains("--healthcheck"))
 {
@@ -89,6 +90,12 @@ app.MapGet("/vacancies/snapshots/history", async (HttpContext http, string? dire
     return Results.Ok(await repository.HistoryAsync(direction!, limit ?? 3, cancellation));
 }).Produces<SnapshotDocument[]>().ProducesProblem(400).ProducesProblem(503)
     .WithSummary("До трёх последних завершённых срезов для публичной статистики и трендов.");
+// Internal, read-only status for the collector. Gateway does not expose snapshots.
+app.MapGet("/vacancies/snapshots/progress", async (HttpRequest request, Guid? snapshotId,
+    CollectionProgressRepository repository, CancellationToken cancellation) =>
+    request.Query.Any(pair => pair.Key != "snapshotId" || pair.Value.Count != 1) || snapshotId == Guid.Empty
+        ? Results.Problem(statusCode: 400, title: "Проверьте ID сбора.")
+        : Results.Ok(await repository.GetAsync(snapshotId, cancellation)));
 var reviews = app.MapGroup("/vacancies/admin/reviews").WithTags("Vacancy review").RequireAuthorization("Admin");
 reviews.MapGet("", async (HttpRequest request, string? query, string? direction, string? status, int? page, int? pageSize,
     IVacancyReviewRepository repository, CancellationToken cancellation) =>

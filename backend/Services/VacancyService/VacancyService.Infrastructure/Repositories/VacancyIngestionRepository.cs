@@ -4,6 +4,7 @@ using Npgsql;
 using VacancyService.Application.Dto;
 using VacancyService.Application.Interfaces;
 using VacancyService.Domain.Models;
+using VacancyLevels;
 
 namespace VacancyService.Infrastructure.Repositories;
 
@@ -101,17 +102,29 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
         return documents.Select(json =>
         {
             var stored = JsonSerializer.Deserialize<StoredSnapshot>(json, Json)!;
+            // Legacy events remain immutable. Derive only their previously unknown
+            // level from the stored title; explicitly assigned levels are preserved.
+            foreach (var message in stored.Vacancies)
+                if (message.LevelClassifierVersion is null && message.Level == "unspecified")
+                {
+                    var level = TitleLevelClassifier.Classify(message.Title);
+                    message.Level = level.Level;
+                    message.LevelClassifierVersion = TitleLevelClassifier.Version;
+                }
             return new SnapshotDocument(1, stored.SnapshotId, stored.CollectedAt, stored.Vacancies.Select(message =>
             new SnapshotVacancy(message.VacancyId, direction, message.Title, message.Level,
                 string.IsNullOrWhiteSpace(message.Region) ? "Не указан" : message.Region, message.Remote,
                 message.Required, message.Desired,
                 message.Mentioned.Concat(message.StructureRecognized ? [] : message.KeySkills)
                     .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray(),
-                SafeUrl(message.Url), message.StructureRecognized, message.Excluded)).ToArray(),
+                SafeUrl(message.Url), message.StructureRecognized, message.Excluded,
+                long.TryParse(message.Area, out var areaId) && areaId > 0 ? areaId.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)).ToArray(),
                 stored.Vacancies.Select(message => message.ClassifierVersion).Distinct().Count() == 1
                     ? stored.Vacancies[0].ClassifierVersion : null,
                 stored.Vacancies.Select(message => message.CatalogVersion).Distinct().Count() == 1
-                    ? stored.Vacancies[0].CatalogVersion : null);
+                    ? stored.Vacancies[0].CatalogVersion : null,
+                stored.Vacancies.Select(message => message.LevelClassifierVersion).Distinct().Count() == 1
+                    ? stored.Vacancies[0].LevelClassifierVersion : null);
         }).ToArray();
     }
 

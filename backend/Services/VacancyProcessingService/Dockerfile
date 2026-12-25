@@ -3,6 +3,7 @@ WORKDIR /src
 COPY global.json .
 COPY backend/Directory.Packages.props backend/
 COPY backend/Shared/Core backend/Shared/Core
+COPY backend/Shared/VacancyLevels backend/Shared/VacancyLevels
 COPY backend/Services/VacancyProcessingService backend/Services/VacancyProcessingService
 RUN dotnet publish backend/Services/VacancyProcessingService/VacancyProcessingService.Api/VacancyProcessingService.Api.csproj -c Release -o /out /p:UseAppHost=false
 

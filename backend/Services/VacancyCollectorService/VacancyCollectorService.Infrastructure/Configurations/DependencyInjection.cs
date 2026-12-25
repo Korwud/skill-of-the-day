@@ -8,6 +8,9 @@ using VacancyCollectorService.Application.Services;
 using VacancyCollectorService.Infrastructure.BackgroundServices;
 using VacancyCollectorService.Infrastructure.Clients;
 using VacancyCollectorService.Infrastructure.Kafka;
+using FluentMigrator.Runner;
+using Npgsql;
+using VacancyCollectorService.Infrastructure.Migrations;
 
 namespace VacancyCollectorService.Infrastructure.Configurations;
 
@@ -87,6 +90,28 @@ public static class DependencyInjection
             .Get<CollectorOptions>() ?? new CollectorOptions();
 
         services.AddSingleton(collectorOptions);
+        if (collectorOptions.IntervalDays is < 1 or > 365 || collectorOptions.RetryMinutes is < 1 or > 1440 ||
+            collectorOptions.PollSeconds is < 1 or > 300 || collectorOptions.ProcessingTimeoutMinutes is < 1 or > 1440 ||
+            collectorOptions.CollectionTimeoutMinutes is < 1 or > 1440 || collectorOptions.Professions.Length == 0 ||
+            collectorOptions.Professions.Any(value => value is not ("Системный аналитик" or "C# разработчик" or "Тестировщик" or "analyst" or "csharp" or "qa")))
+            throw new InvalidOperationException("Invalid collection schedule options.");
+        if (collectorOptions.Professions.Select(CollectionCoordinator.DirectionFor).Distinct().Count() != collectorOptions.Professions.Length)
+            throw new InvalidOperationException("Collection directions must be unique, including aliases.");
+        var connection = Core.Configurations.DependencyInjection.GetPostgresConnectionString(configuration);
+        services.AddSingleton(NpgsqlDataSource.Create(connection));
+        services.AddFluentMigratorCore().ConfigureRunner(runner => runner.AddPostgres().WithGlobalConnectionString(connection)
+            .ScanIn(typeof(CollectionHistory).Assembly).For.Migrations());
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<CollectionStore>();
+        services.AddScoped<CollectionCoordinator>();
+        var vacancyAddress = configuration["Vacancies:Address"] ?? "http://vacancy-service:8080/";
+        if (!Uri.TryCreate(vacancyAddress, UriKind.Absolute, out var vacancyUri) || vacancyUri.Scheme is not ("http" or "https") ||
+            !string.IsNullOrEmpty(vacancyUri.UserInfo) || !string.IsNullOrEmpty(vacancyUri.Query) || !string.IsNullOrEmpty(vacancyUri.Fragment))
+            throw new InvalidOperationException("Vacancies:Address must be an HTTP(S) URL.");
+        services.AddHttpClient<ICollectionProgressClient, CollectionProgressClient>(client => {
+            client.BaseAddress = new Uri(vacancyAddress.TrimEnd('/') + "/"); client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 100000;
+        });
         
         // CollectionServices
         services.AddSingleton<CollectionExecutionLock>();

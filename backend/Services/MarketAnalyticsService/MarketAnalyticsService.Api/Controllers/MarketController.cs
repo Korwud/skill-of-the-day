@@ -17,11 +17,12 @@ public sealed class MarketController(MarketService service) : ControllerBase
         if (Request.Query.Any(pair => pair.Key is not ("direction" or "level" or "region" or "type" or "q") || pair.Value.Count != 1) ||
             Request.Query.Any(pair => pair.Key != "q" && string.IsNullOrWhiteSpace(pair.Value.ToString())) ||
             direction is not ("analyst" or "csharp" or "qa") || level is not ("all" or "intern" or "junior" or "middle" or "senior") ||
-            type is not ("all" or "required" or "desired" or "mentioned") || string.IsNullOrWhiteSpace(region) || region.Length > 255 || q?.Length > 120)
+            type is not ("all" or "required" or "desired" or "mentioned") || !RegionSelections.Valid([region]) || q?.Length > 120)
             return Problem(statusCode: 400, title: "Проверьте направление, уровень, регион, тип требования и строку поиска.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try { return Ok(await service.GetAsync(direction, level, region, type, q?.Trim() ?? "", timeout.Token)); }
+        catch (InvalidRegionSelectionException error) { return Problem(statusCode: 400, title: error.Message); }
         catch (OperationCanceledException) when (!HttpContext.RequestAborted.IsCancellationRequested)
         { return Problem(statusCode: 503, title: "Источник статистики не ответил вовремя. Повторите загрузку позже."); }
     }

@@ -92,12 +92,15 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyProcessingService.In
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyProcessingService.Application", "Services\VacancyProcessingService\VacancyProcessingService.Application\VacancyProcessingService.Application.csproj", "{5C30740E-5546-4FF5-9016-04CB5B634797}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VacancyLevels", "Shared\VacancyLevels\VacancyLevels.csproj", "{F99F738F-B6DC-4DAE-BD72-4B1F6DB95CB7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{F99F738F-B6DC-4DAE-BD72-4B1F6DB95CB7} = {95132874-18EB-42AE-BDE1-6BA73863A784}
 		{74758020-0C7C-44A5-BCE3-A503ECFB9E49} = {C3D4F723-0BDE-4B95-A4EF-319C3E1206D3}
 		{C13BEE16-76A4-439C-AAD8-EE19ACE7ADCD} = {74758020-0C7C-44A5-BCE3-A503ECFB9E49}
 		{B9AE3365-3F43-49E7-B13D-1E062D4393A5} = {C3D4F723-0BDE-4B95-A4EF-319C3E1206D3}
@@ -141,6 +144,10 @@ Global
 		{5C30740E-5546-4FF5-9016-04CB5B634797} = {6B64AD57-4379-4FD4-BA74-72757696903E}
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F99F738F-B6DC-4DAE-BD72-4B1F6DB95CB7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F99F738F-B6DC-4DAE-BD72-4B1F6DB95CB7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F99F738F-B6DC-4DAE-BD72-4B1F6DB95CB7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F99F738F-B6DC-4DAE-BD72-4B1F6DB95CB7}.Release|Any CPU.Build.0 = Release|Any CPU
 		{C13BEE16-76A4-439C-AAD8-EE19ACE7ADCD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{C13BEE16-76A4-439C-AAD8-EE19ACE7ADCD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C13BEE16-76A4-439C-AAD8-EE19ACE7ADCD}.Release|Any CPU.ActiveCfg = Release|Any CPU

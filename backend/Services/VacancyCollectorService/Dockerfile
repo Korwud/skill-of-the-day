@@ -12,4 +12,5 @@ COPY --from=build /out .
 USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD ["dotnet", "VacancyCollectorService.Api.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "VacancyCollectorService.Api.dll"]

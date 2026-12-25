@@ -1378,6 +1378,21 @@ input[type="checkbox"] {
   max-height: 240px;
   overflow-y: auto;
 }
+.region-path { display: block; font-size: 12px; line-height: 18px; }
+.collection-status { margin-block: 24px; }
+.collection-facts { display: flex; flex-wrap: wrap; gap: 16px 48px; margin-block: 16px; }
+.collection-facts dt { font-weight: 600; }
+.collection-facts dd { margin: 4px 0 0; }
+.collection-run-id { display: block; overflow-wrap: anywhere; margin-block: 8px; }
+.collection-progress { margin-block: 16px; }
+.collection-history { margin-top: 20px; }
+.collection-history article { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.geography-field { border: 0; padding: 0; margin: 20px 0; min-width: 0; }
+.geography-field > legend { font-weight: 600; margin-bottom: 12px; }
+.geography-field .chips button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.market-filters .geography-field { margin: 0; }
+.market-filters .geography-field > legend { font-size: 14px; margin-bottom: 8px; }
+.market-filters .geography-field summary { overflow-wrap: anywhere; }
 .account-panel h3 {
   margin-bottom: 24px;
 }
@@ -2588,3 +2603,4 @@ input[type="checkbox"] {
 .vacancy-review-row h3 { margin-top: 0; }
 .vacancy-flag-fields { display: grid; gap: 16px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .vacancy-flag-fields .checkbox-row { align-items: start; }
+.selected-skill-row { background: #edf2ff; outline: 2px solid #2f54eb; outline-offset: -2px; padding-inline: 12px; border-radius: 10px; }

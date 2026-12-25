@@ -47,7 +47,7 @@ test("Profiles require a live session and persist across independent logins with
 test("Validation rejects unsupported values; deduplication and empty selections are consistent", async () => {
   const { client } = await account();
   try {
-    for (const invalid of [ { direction: "other" }, { level: "expert" }, { regions: ["unknown"] }, { skills: ["made up"] }, { skills: null }, { regions: null }, { version: -1 } ])
+    for (const invalid of [ { direction: "other" }, { level: "expert" }, { regions: ["unknown"] }, { regions: ["hh:01"] }, { regions: ["hh:999999999"] }, { regions: [null] }, { skills: ["made up"] }, { skills: null }, { regions: null }, { version: -1 } ])
       await profile(client, { method: "PUT", body: { ...settings, ...invalid }, expected: 400 });
     assert.equal((await profile(client)).json.version, 0);
     const saved = (await profile(client, { method: "PUT", body: { ...settings, regions: [], skills: ["SQL", "SQL"] } })).json;

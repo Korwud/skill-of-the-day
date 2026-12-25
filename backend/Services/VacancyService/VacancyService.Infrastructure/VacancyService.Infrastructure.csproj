@@ -16,6 +16,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\..\Shared\Core\Core.csproj" />
+      <ProjectReference Include="../../../Shared/VacancyLevels/VacancyLevels.csproj" />
       <ProjectReference Include="..\VacancyService.Application\VacancyService.Application.csproj" />
       <ProjectReference Include="..\VacancyService.Domain\VacancyService.Domain.csproj" />
     </ItemGroup>

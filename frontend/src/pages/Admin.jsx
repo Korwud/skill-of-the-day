@@ -5,6 +5,7 @@ import { Modal } from "../components/UI";
 import CatalogImport from "../components/CatalogImport";
 import { useCatalog } from "../components/CatalogProvider";
 import VacancyReview from "../components/VacancyReview";
+import CollectionStatus from "../components/CollectionStatus";
 
 const call = (path, body, options = {}) => request(`/admin/unrecognized${path}`, body,
   { ...options, service: "skills", authenticated: true });
@@ -51,6 +52,7 @@ export default function Admin() {
   return <section className="container page admin-page">
     <h1>Контроль качества данных</h1>
     <p className="scope-line">Накопленные названия навыков из вакансий HH</p>
+    <CollectionStatus />
     <CatalogImport />
     {data && <div className="two-columns admin-metrics">
       <section className="metric metric-dark"><h2>Записей в очереди</h2><p>{data.pending}</p></section>

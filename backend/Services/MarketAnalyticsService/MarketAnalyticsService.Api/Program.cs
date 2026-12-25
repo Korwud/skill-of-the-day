@@ -7,6 +7,7 @@ using MarketAnalyticsService.Infrastructure.Clients;
 using MarketAnalyticsService.Infrastructure.Configurations;
 using MarketAnalyticsService.Application.Services;
 using Npgsql;
+using MarketAnalyticsService.Domain;
 
 if (args.Contains("--healthcheck"))
 {
@@ -75,6 +76,10 @@ app.Use(async (http, next) =>
     {
         await Results.Problem(statusCode: 503, title: error.Message).ExecuteAsync(http);
     }
+    catch (RegionCatalogUnavailableException error)
+    {
+        await Results.Problem(statusCode: 503, title: error.Message).ExecuteAsync(http);
+    }
     catch (Exception error) when (error is NpgsqlException or SocketException or TimeoutException)
     {
         app.Logger.LogError(error, "Dictionary database unavailable");
@@ -88,6 +93,13 @@ app.Use(async (http, next) =>
     }
 });
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/market/regions", async (HttpRequest request, IRegionRepository repository, CancellationToken cancellation) =>
+    request.Query.Count > 0 ? Results.Problem(statusCode: 400, title: "Справочник регионов не принимает параметры.") :
+    Results.Ok(await repository.CatalogAsync(cancellation))).WithSummary("Полный справочник HH: ID, страна, область и город.");
+// Read-only service-to-service resolution. Gateway does not expose /internal.
+app.MapPost("/internal/regions/resolve", async (ResolveRegionsRequest request, IRegionRepository repository, CancellationToken cancellation) =>
+    !RegionSelections.Valid(request.Regions) ? Results.Problem(statusCode: 400, title: "Выберите до 50 регионов.") :
+    Results.Ok(await repository.ResolveAsync(request.Regions!, cancellation)));
 app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken cancellation) =>
 {
     await using var connection = await database.OpenConnectionAsync(cancellation);

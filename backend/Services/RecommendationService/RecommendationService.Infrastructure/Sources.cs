@@ -63,6 +63,30 @@ public sealed class SkillSource(HttpClient client) : ISkillSource
     public Task<SkillCatalog> GetAsync(CancellationToken cancellation) =>
         Upstream.Read<SkillCatalog>(client, "skills/catalog", null, "Справочник навыков", SourceValidation.Catalog, cancellation);
 }
+public sealed class GeographySource(HttpClient client) : IGeographySource
+{
+    public async Task<RegionScope> GetAsync(string[] regions, CancellationToken cancellation)
+    {
+        if (!regions.Any(value => value.StartsWith("hh:", StringComparison.Ordinal))) return RegionScope.Legacy(regions);
+        try
+        {
+            using var response = await client.PostAsJsonAsync("internal/regions/resolve", new { regions }, cancellation);
+            response.EnsureSuccessStatusCode();
+            var data = await response.Content.ReadFromJsonAsync<Resolution>(cancellation);
+            if (data is not { SchemaVersion: 1, AreaIds.Length: <= 50000, Names.Length: <= 50000, Invalid.Length: 0 } ||
+                data.AreaIds.Any(id => !long.TryParse(id, out var value) || value <= 0) || data.Names.Any(name => string.IsNullOrWhiteSpace(name) || name.Length > 255))
+                throw new DependencyUnavailableException("Справочник регионов вернул некорректный выбор. Обновите регионы профиля.");
+            return new(data.AreaIds, data.Names, regions.Where(value => !value.StartsWith("hh:") && value != "Удалённая работа").ToArray(),
+                false, regions.Contains("Удалённая работа"));
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            throw new DependencyUnavailableException("Справочник регионов временно недоступен. Повторите расчёт позже.");
+        }
+    }
+    private sealed record Resolution(int SchemaVersion, string[] AreaIds, string[] Names, string[] Invalid);
+}
 public sealed class HttpVacancySource(HttpClient client) : IVacancySource
 {
     public string Kind => "vacancy-service";

@@ -28,6 +28,7 @@ void ConfigureClient(HttpClient client, string key, string? fallback = null)
 builder.Services.AddHttpClient("auth", client => ConfigureClient(client, "Auth:Address", "http://auth-service:8080/"));
 builder.Services.AddHttpClient<IProfileSource, ProfileSource>(client => ConfigureClient(client, "Profile:Address", "http://profile-service:8080/"));
 builder.Services.AddHttpClient<ISkillSource, SkillSource>(client => ConfigureClient(client, "Skills:Address", "http://skill-service:8080/"));
+builder.Services.AddHttpClient<IGeographySource, GeographySource>(client => ConfigureClient(client, "Geography:Address", "http://market-analytics-service:8080/"));
 var provider = builder.Configuration["Vacancies:Provider"] ?? "Http";
 if (provider == "Demo")
 {

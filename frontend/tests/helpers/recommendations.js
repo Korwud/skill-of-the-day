@@ -4,7 +4,9 @@ import { getScope, layers, coverage, minimumDeficit, skillContext, basisJobs, di
 import { buildPlan } from "./legacy-calculator.js";
 
 export function planFixture(profile, catalog, layer = null, suppliedJobs) {
-  const all = suppliedJobs || getScope(profile), values = layers(all, profile.skills);
+  const regionNames = { "hh:1": "Москва", "hh:2": "Санкт-Петербург", "hh:3": "Екатеринбург", "hh:22": "Владивосток" };
+  const regions = profile.regions.includes("hh:113") ? [] : profile.regions.map(value => regionNames[value] || value);
+  const all = suppliedJobs || getScope({ ...profile, regions }), values = layers(all, profile.skills);
   const active = values.some(([value]) => value === layer) ? layer : null;
   const jobs = active === null ? all : all.filter(job => job.required.filter(skill => !profile.skills.includes(skill)).length === active);
   const bases = catalog.skills.filter(skill => skill.basicFor.includes(profile.direction)).map(skill => skill.name);

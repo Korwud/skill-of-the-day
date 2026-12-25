@@ -15,8 +15,10 @@ import {
 } from "../components/UI";
 import SkillDialog from "../components/SkillDialog";
 import RoadmapGraph from "../components/RoadmapGraph";
+import { useRegions } from "../components/RegionCatalogProvider";
 
-export default function Dashboard({ profile, update, result, processing, blocked, error, recalculate, chooseLayer, reloadProfile }) {
+export default function Dashboard({ profile, update, result, processing, blocked, error, recalculate, chooseLayer, reloadProfile, focusSkill }) {
+  const { label: regionLabel } = useRegions();
   const [mode, setMode] = useState("graph"), [selected, setSelected] = useState(null), [query, setQuery] = useState("");
   const tabs = useRef(null);
   const { jobs, steps, basicSkills: bases, remainingBasics: remaining, noSkills, covered,
@@ -24,6 +26,8 @@ export default function Dashboard({ profile, update, result, processing, blocked
   const regionKey = JSON.stringify(profile.regions);
   useEffect(() => { setSelected(null); }, [profile.direction, regionKey, profile.level]);
   const metric = (skill, step) => (step ? step.metrics : result.basics).find(item => item.skill === skill);
+  const focusStep = focusSkill && steps.find(step => step.skills.includes(focusSkill.name));
+  const focusMetric = focusSkill && metric(focusSkill.name, focusStep);
   function toggle(skill) {
     update({
       ...profile,
@@ -59,10 +63,17 @@ export default function Dashboard({ profile, update, result, processing, blocked
           Настроить профиль
         </Link>
       </div>
+      {focusSkill && <section className="notice" aria-label="Навык из публичной статистики">
+        <h2>Выбранный навык: {focusSkill.name}</h2>
+        <p>{profile.skills.includes(focusSkill.name) ? "Навык отмечен изученным и учитывается в расчёте." : focusMetric
+          ? "Навык есть в вашем плане. В карточке показаны его вклад и вакансии-основания."
+          : "В текущем плане для этого навыка нет отдельного шага. Состав рекомендаций зависит от ваших знаний и выбранных вакансий."}</p>
+        {focusMetric && <button className="button secondary compact" disabled={blocked} onClick={() => open(focusSkill.name, focusStep)}>Показать карточку навыка</button>}
+      </section>}
       <div className="scope-settings">
         <p className="scope-line">
           {directions[profile.direction].name} ·{" "}
-          {profile.regions.join(" + ") || "Вся Россия"}
+          {profile.regions.map(regionLabel).join(" + ") || "Все регионы в собранных данных"}
           <span><Term name="updated" />: {new Date(result.snapshotDate).toLocaleDateString("ru-RU", { timeZone: "UTC" })}</span>
         </p>
         <LevelSelect

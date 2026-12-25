@@ -78,6 +78,7 @@ await manager.ProcessVacancy(Job(first, "b"), token);
 var latest = (await repository.LatestAsync("analyst", token))!;
 Check(latest.Vacancies.Length == 2 && latest.SnapshotId == first.ToString(), "parallel replay and new consumers do not duplicate vacancies or snapshots");
 Check(latest.CollectedAt == date && latest.CollectedAt.Offset == TimeSpan.Zero, "snapshot date retains UTC and its original instant");
+Check(latest.Vacancies.All(job => job.AreaId == "1"), "stored HH area IDs survive snapshot projection for precise geographic filtering");
 await Reject<ArgumentException>(() => manager.ProcessVacancy(Job(first, "unexpected-extra"), token), "extra records cannot invalidate an already complete snapshot");
 Check(latest.Vacancies.All(job => !job.StructureRecognized && job.Required.Length == 0 && job.Mentioned.SequenceEqual(new[] { "SQL", "Git" })),
     "unclassified HH key skills remain mentions and do not become mandatory requirements");
@@ -106,6 +107,30 @@ await Reject<PostgresException>(() => manager.ProcessVacancy(bad, token), "a fai
 await using (var sql = await db.OpenConnectionAsync())
     Check(await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM vacancy.vacancy_snapshots WHERE external_id=@Id", new { Id = rolledBackId }) == 0,
         "rollback leaves no orphan snapshot");
+
+// Old payloads acquire a derived title grade on read without changing their stored events.
+date = date.AddDays(1); var legacyGradeId = Guid.NewGuid();
+var legacyJunior = Job(legacyGradeId, "legacy-junior"); legacyJunior.Title = "Junior QA Engineer";
+var legacyAmbiguous = Job(legacyGradeId, "legacy-ambiguous"); legacyAmbiguous.Title = "Middle/Senior аналитик";
+var legacyExperience = Job(legacyGradeId, "legacy-experience"); legacyExperience.Experience = "Более 6 лет";
+var legacyPinned = Job(legacyGradeId, "legacy-pinned"); legacyPinned.Title = "Junior аналитик"; legacyPinned.Level = "senior";
+foreach (var entry in new[] { legacyJunior, legacyAmbiguous, legacyExperience, legacyPinned })
+{ entry.StructureRecognized = true; entry.Required = ["SQL"]; await manager.ProcessVacancy(entry, token); }
+await manager.ProcessVacancy(Done(legacyGradeId, 4), token);
+var legacyLevels = (await repository.LatestAsync("analyst", token))!;
+Check(legacyLevels.Vacancies.Single(job => job.Id == "legacy-junior").Level == "junior" &&
+    legacyLevels.Vacancies.Single(job => job.Id == "legacy-pinned").Level == "senior" &&
+    legacyLevels.Vacancies.Count(job => job.Level == "unspecified") == 2,
+    "title projection fills unknown legacy grades, preserves explicit grades and leaves ambiguous grades unspecified");
+var legacyContract = JsonSerializer.Deserialize<RecommendationService.Domain.VacancySnapshot>(
+    JsonSerializer.Serialize(legacyLevels, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+var gradeProfile = new PlanProfile(Guid.NewGuid(), "analyst", "junior", ["Москва"], ["Git"], 1);
+var gradeCatalog = new SkillCatalog(1, 1, [new("sql", "SQL", [], ["analyst"], []), new("git", "Git", [], ["analyst"], [])]);
+Check(PlanCalculator.Calculate(gradeProfile, gradeCatalog, legacyContract, "vacancy-service", null).Total == 1,
+    "roadmap level filtering uses the derived legacy grade");
+await using (var sql = await db.OpenConnectionAsync())
+    Check(await sql.ExecuteScalarAsync<string>("SELECT payload->>'level' FROM vacancy.vacancies WHERE external_id='legacy-junior'") == "unspecified",
+        "derived grades do not rewrite stored Kafka payloads");
 
 // Persist a mixed fixture for API tests, including the classifier's excluded state.
 date = date.AddDays(1); var apiId = Guid.NewGuid();
@@ -206,7 +231,8 @@ await using (var sql = await db.OpenConnectionAsync())
     Check(await sql.ExecuteScalarAsync<string>(linkSql) == "11:required,22:desired", "canonical IDs carry the required/desired categories");
     await sql.ExecuteAsync("""
         DELETE FROM vacancy.vacancy_skills WHERE vacancy_id IN (SELECT id FROM vacancy.vacancies WHERE external_id='links');
-        UPDATE vacancy.vacancies SET skills_resolved=false WHERE external_id='links'
+        UPDATE vacancy.vacancies SET skills_resolved=false,
+          payload=payload-'levelClassifierVersion'-'levelClassificationIssue'-'experienceId' WHERE external_id='links'
         """);
     await manager.ProcessVacancy(linked, token);
     Check(await sql.ExecuteScalarAsync<string>(linkSql) == "11:required,22:desired", "Kafka replay can backfill unchanged historical payloads");

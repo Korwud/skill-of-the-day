@@ -9,26 +9,28 @@ import ServerProfile from "./components/ServerProfile";
 import Admin from "./pages/Admin";
 import CatalogProvider, { useCatalog } from "./components/CatalogProvider";
 import "./styles.css";
+import RegionCatalogProvider from "./components/RegionCatalogProvider";
 
-function routeFromLocation() {
-  return location.hash.startsWith("#/")
-    ? location.hash.slice(2).split("?")[0]
+function routeFromLocation(hash) {
+  return hash.startsWith("#/")
+    ? hash.slice(2).split("?")[0]
     : "";
 }
-function UserPages({ route }) {
+function UserPages({ route, hash }) {
   const { user } = useAuth();
-  return <ServerProfile user={user} route={route} />;
+  return <ServerProfile user={user} route={route} hash={hash} />;
 }
 function App() {
   useCatalog(); // Re-render screens after an administrator import.
   const { user, loading, logout } = useAuth();
-  const [route, setRoute] = useState(routeFromLocation),
+  const [hash, setHash] = useState(() => location.hash),
     [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState("");
+  const route = routeFromLocation(hash);
   useEffect(() => {
     const change = () => {
       if (location.hash === "#main") return;
-      setRoute(routeFromLocation());
+      setHash(location.hash);
       setMenu(false);
       window.scrollTo(0, 0);
     };
@@ -133,7 +135,7 @@ function App() {
           <AuthAction key={route} mode={route} />
         ) : ["plan", "profile"].includes(route) ? (
           <RequireAuth loginPage={<Auth mode="login" />}>
-            <UserPages key={user?.id} route={route} />
+            <UserPages key={user?.id} route={route} hash={hash} />
           </RequireAuth>
         ) : route === "admin" ? (
           <RequireAuth admin loginPage={<Auth mode="login" />}>
@@ -174,6 +176,6 @@ function App() {
 }
 createRoot(document.getElementById("root")).render(
   <AuthProvider>
-    <CatalogProvider><App /></CatalogProvider>
+    <CatalogProvider><RegionCatalogProvider><App /></RegionCatalogProvider></CatalogProvider>
   </AuthProvider>,
 );

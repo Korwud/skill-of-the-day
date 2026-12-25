@@ -11,7 +11,7 @@ public static partial class PlanCalculator
     private static string Normalize(string value) => Spaces().Replace(value.Normalize(NormalizationForm.FormKC).Trim(), " ").ToUpperInvariant();
 
     public static RecommendationPlan Calculate(PlanProfile profile, SkillCatalog catalog, VacancySnapshot snapshot,
-        string source, int? layer, CancellationToken cancellation = default)
+        string source, int? layer, CancellationToken cancellation = default, RegionScope? geography = null)
     {
         var terms = new Dictionary<string, string>(StringComparer.Ordinal);
         var codes = catalog.Skills.ToDictionary(skill => skill.Code, skill => skill.Name, StringComparer.Ordinal);
@@ -28,11 +28,12 @@ public static partial class PlanCalculator
         var bases = catalog.Skills.Where(skill => skill.BasicFor.Contains(profile.Direction)).Select(skill => skill.Name).ToArray();
         var missingBases = bases.Where(skill => !known.Contains(skill)).ToArray();
         var scope = new List<Vacancy>(); var excluded = 0;
+        geography ??= RegionScope.Legacy(profile.Regions);
         foreach (var job in snapshot.Vacancies)
         {
             cancellation.ThrowIfCancellationRequested();
             if (job.Direction != profile.Direction || (profile.Level != "all" && job.Level != profile.Level) ||
-                (profile.Regions.Length > 0 && !profile.Regions.Contains(job.Region) && !(job.Remote && profile.Regions.Contains("Удалённая работа")))) continue;
+                !geography.Includes(job.Region, job.AreaId, job.Remote)) continue;
             if (!job.StructureRecognized || job.Excluded || job.Required.Any(skill => Canonical(skill) is null)) { excluded++; continue; }
             string[] Resolve(string[] values) => values.Select(Canonical).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
             scope.Add(job with { Required = Resolve(job.Required), Desired = Resolve(job.Desired), Mentioned = Resolve(job.Mentioned) });

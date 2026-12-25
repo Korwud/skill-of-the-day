@@ -4,7 +4,7 @@ public sealed record PlanProfile(Guid UserId, string Direction, string Level, st
 public sealed record CatalogSkill(string Code, string Name, string[] Synonyms, string[] Directions, string[] BasicFor);
 public sealed record SkillCatalog(int SchemaVersion, long Version, CatalogSkill[] Skills);
 public sealed record Vacancy(string Id, string Direction, string Title, string Level, string Region, bool Remote,
-    string[] Required, string[] Desired, string[] Mentioned, string? Url, bool StructureRecognized = true, bool Excluded = false);
+    string[] Required, string[] Desired, string[] Mentioned, string? Url, bool StructureRecognized = true, bool Excluded = false, string? AreaId = null);
 public sealed record VacancySnapshot(int SchemaVersion, string SnapshotId, DateTimeOffset CollectedAt, Vacancy[] Vacancies);
 public sealed record EvidenceVacancy(string Id, string Title, string? Url, string[] Required);
 public sealed record DeficitLayer(int Layer, int Count);

@@ -75,6 +75,7 @@ before(async () => {
       ReverseProxy__Clusters__recommendations__Destinations__primary__Address: addresses.recommendations,
       ReverseProxy__Clusters__market__Destinations__primary__Address: addresses.market,
       ReverseProxy__Clusters__vacancies__Destinations__primary__Address: addresses.vacancies,
+      ReverseProxy__Clusters__collection__Destinations__primary__Address: `http://127.0.0.1:${port}/`,
       ReverseProxy__Clusters__auth__HttpRequest__ActivityTimeout: "00:00:01",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -250,11 +251,24 @@ test("Readiness does not follow redirects and parallel stalled probes finish wit
   } finally { for (const name of ["profile", "skills", "recommendations", "market", "vacancies"]) delete healthModes[name]; }
 });
 
+test("Collection admin routes preserve sessions without exposing the internal collector or snapshot progress", async () => {
+  const response = await fetch(base + '/api/collection/admin/status', { headers: { Authorization: 'Bearer collection-test' } });
+  const result = await response.json();
+  assert.equal(response.status, 200); assert.equal(result.url, '/collection/admin/status');
+  assert.equal(result.headers.authorization, 'Bearer collection-test');
+  const queued = await fetch(base + '/api/collection/admin/runs', { method: 'POST' });
+  assert.equal((await queued.json()).url, '/collection/admin/runs');
+  for (const route of ['/api/vacancies/snapshots/progress', '/api/v1/collector/collect', '/api/collection/health/ready'])
+    assert.equal((await fetch(base + route)).status, 404);
+});
+
 test("Public market statistics pass through the gateway without exposing dictionary writes", async () => {
   const response = await fetch(base + '/api/market/statistics?direction=analyst&level=junior');
   assert.equal(response.status, 200);
   assert.equal((await response.json()).url, '/market/statistics?direction=analyst&level=junior');
-  for (const [path, method] of [['/api/market/statistics', 'POST'], ['/api/v1/regions', 'DELETE'], ['/api/market/api/v1/regions', 'DELETE']])
+  const regions = await fetch(base + '/api/market/regions');
+  assert.equal(regions.status, 200); assert.equal((await regions.json()).url, '/market/regions');
+  for (const [path, method] of [['/api/market/statistics', 'POST'], ['/api/market/regions', 'POST'], ['/api/internal/regions/resolve', 'POST'], ['/api/v1/regions', 'DELETE'], ['/api/market/api/v1/regions', 'DELETE']])
     assert.ok([404, 405].includes((await fetch(base + path, { method })).status));
 });
 

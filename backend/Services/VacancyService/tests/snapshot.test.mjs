@@ -62,9 +62,18 @@ test('HTTP returns the durable snapshot expected by RecommendationService, witho
   const json = await response.json();
   assert.equal(json.schemaVersion, 1); assert.equal(json.vacancies.length, 2);
   assert.deepEqual(json.vacancies.find(job => job.id === 'recognized').required, ['SQL']);
+  assert.ok(json.vacancies.every(job => job.areaId === '1'), 'HTTP retains the original HH territory ID');
   assert.equal(json.vacancies.find(job => job.id === 'unrecognized').url, null);
   assert.ok(json.vacancies.every(job => !('description' in job) && !('requirementQuote' in job)));
   assert.match(response.headers.get('x-trace-id'), /^[0-9a-f]{32}$/);
+});
+test('Collector progress exposes counts and completion independently from public vacancy contents', async () => {
+  const snapshot = await fetch(base + '/vacancies/snapshots/latest?direction=analyst').then(r => r.json());
+  const progress = await fetch(base + '/vacancies/snapshots/progress?snapshotId=' + snapshot.snapshotId).then(r => r.json());
+  const analyst = progress.find(item => item.direction === 'analyst');
+  assert.equal(analyst.received, snapshot.vacancies.length); assert.equal(analyst.expected, analyst.received); assert.equal(analyst.complete, true);
+  assert.ok(!JSON.stringify(progress).includes('required'));
+  for (const query of ['?snapshotId=bad', '?unknown=1']) assert.equal((await fetch(base + '/vacancies/snapshots/progress' + query)).status, 400);
 });
 test('Absent directions fail explicitly and invalid parameters are rejected', async () => {
   assert.equal((await fetch(base + '/vacancies/snapshots/latest?direction=csharp')).status, 503);

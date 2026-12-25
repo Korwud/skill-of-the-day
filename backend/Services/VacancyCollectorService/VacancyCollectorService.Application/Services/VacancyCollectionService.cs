@@ -15,7 +15,7 @@ public class VacancyCollectionService(
     CollectionExecutionLock executionLock
 ) : IVacancyCollectionService
 {
-    public async Task<CollectionResult> CollectAsync(CancellationToken cancellationToken)
+    public async Task<CollectionResult> CollectAsync(CancellationToken cancellationToken, Guid? snapshotId = null)
     {
         if (!executionLock.TryAcquire())
             throw new CollectionAlreadyRunningException();
@@ -26,7 +26,7 @@ public class VacancyCollectionService(
 
             var result = new CollectionResult();
 
-            var snapshot = Guid.NewGuid();
+            var snapshot = snapshotId ?? Guid.NewGuid();
             var collectedAt = DateTime.UtcNow;
 
             logger.LogInformation("Начало сбора вакансий.");

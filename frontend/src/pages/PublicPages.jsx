@@ -12,6 +12,9 @@ import { Link, RouteExample, TypeTag, LevelSelect, RequirementLegend } from "../
 import Term from "../components/Term";
 import SkillTrends from "../components/SkillTrends";
 import { useMarketData, MarketDataState, marketDate } from "../components/MarketData";
+import { useCatalog } from "../components/CatalogProvider";
+import { authDestination, authPath, skillPath } from "../navigation";
+import RegionPicker from "../RegionPicker";
 
 function MarketCard({ direction, level }) {
   const state = useMarketData({ direction, level });
@@ -117,14 +120,14 @@ export function Landing() {
   );
 }
 export function Market() {
+  const { catalog } = useCatalog();
+  const codes = new Map(catalog.skills.map(skill => [skill.name, skill.code]));
   const [direction, setDirection] = useState("analyst"),
     [level, setLevel] = useState("all"), [region, setRegion] = useState("all"),
     [type, setType] = useState("all"), [query, setQuery] = useState("");
-  const [regions, setRegions] = useState([]);
   const state = useMarketData({ direction, level, region, type, query });
   const { data } = state;
   const keySkillsOnly = data?.classifierVersion === "hh-key-skills-v1";
-  useEffect(() => { if (data) setRegions(data.regions); }, [data]);
   useEffect(() => { if (keySkillsOnly && type !== "all") setType("all"); }, [keySkillsOnly, type]);
   return <section className="container page">
     <h1>Какие навыки нужны работодателям</h1>
@@ -134,12 +137,9 @@ export function Market() {
     </div>}
     <div className="market-filters">
       <label>Направление<select aria-label="Направление" value={direction} onChange={event => {
-        setDirection(event.target.value); setRegion("all"); setRegions([]);
+        setDirection(event.target.value); setRegion("all");
       }}>{Object.entries(directions).map(([key, value]) => <option value={key} key={key}>{value.name}</option>)}</select></label>
-      <label>Регион<select aria-label="Регион" value={region} onChange={event => setRegion(event.target.value)}>
-        <option value="all">Все регионы</option>
-        {[...new Set([...regions, ...(region !== "all" ? [region] : [])])].map(value => <option key={value}>{value}</option>)}
-      </select></label>
+      <RegionPicker single selected={region === "all" ? [] : [region]} onChange={values => setRegion(values[0] || "all")} />
       <LevelSelect value={level} onChange={setLevel} />
       {!keySkillsOnly && <label><span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
         <select aria-label="Тип требования" value={type} onChange={event => setType(event.target.value)}>
@@ -158,7 +158,7 @@ export function Market() {
           <strong>{item.skill}</strong><TypeTag type={item.category} />
           <span><Term name={item.category === "mentioned" ? "mention" : "requirement"}>{countLabel(item.category)}</Term>: {item.count}</span>
           <span className="small">{item.delta === null ? "Пока один срез" : `${item.delta > 0 ? "+" : ""}${item.delta} к срезу ${marketDate(data.previousSnapshotDate)}`}</span>
-          <Link to="plan" className="text-link">Учесть в плане ↗</Link>
+          {codes.has(item.skill) && <Link to={skillPath(direction, codes.get(item.skill))} className="text-link">Учесть в плане ↗</Link>}
         </article>)}
         {!data.ranking.length && <p className="empty-message">{data.total ? "Навык не найден. Измените поиск." : "Нет вакансий для расчёта по выбранным фильтрам."}</p>}
       </div>}
@@ -226,7 +226,7 @@ export function Auth({ mode }) {
         setRegistered(true);
       } else {
         await login(email, password);
-        location.hash = "/plan";
+        location.hash = authDestination(location.hash);
       }
       element.reset();
     } catch (error) {
@@ -305,14 +305,14 @@ export function Auth({ mode }) {
         {!reset && (
           <nav className="segments" aria-label="Вход и регистрация">
             <Link
-              to="login"
+              to={authPath("login", location.hash)}
               className={!register ? "button" : "button secondary"}
               aria-current={!register ? "page" : undefined}
             >
               Вход
             </Link>
             <Link
-              to="register"
+              to={authPath("register", location.hash)}
               className={register ? "button" : "button secondary"}
               aria-current={register ? "page" : undefined}
             >
@@ -389,7 +389,7 @@ export function Auth({ mode }) {
           </button>
         </form>
         {!reset && !register && (
-          <Link to="reset" className="button secondary full">
+          <Link to={authPath("reset", location.hash)} className="button secondary full">
             Забыли пароль?
           </Link>
         )}
@@ -399,7 +399,7 @@ export function Auth({ mode }) {
           </p>
         )}
         {register && registered && policy?.requireConfirmedEmail === false && (
-          <Link to="login" className="button full">Перейти ко входу</Link>
+          <Link to={authPath("login", location.hash)} className="button full">Перейти ко входу</Link>
         )}
         {register && (
           <p className="small muted">

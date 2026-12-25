@@ -1,32 +1,25 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VacancyCollectorService.Application.Exceptions;
-using VacancyCollectorService.Application.Interfaces;
-using System.Net;
+using VacancyCollectorService.Infrastructure;
 
 namespace VacancyCollectorService.Api.Controllers;
 
-[ApiController]
-[Route("api/v1/collector")]
-public class VacancyCollectorController(IVacancyCollectionService collectionService) : ControllerBase
+[ApiController, Authorize(Policy = "Admin"), Route("collection/admin")]
+public sealed class VacancyCollectorController(CollectionCoordinator coordinator) : ControllerBase
 {
-    [HttpPost("collect")]
-    public async Task<IActionResult> Collect(CancellationToken cancellationToken)
-    {
-        try
-        {
-            var result = await collectionService.CollectAsync(cancellationToken);
+    [HttpGet("status")]
+    public async Task<IActionResult> Status(CancellationToken cancellation) => Request.Query.Count > 0
+        ? Problem(statusCode: 400, title: "Статус сбора не принимает параметры.")
+        : Ok(await coordinator.StatusAsync(cancellation));
 
-            return Ok(result);
-        }
-        catch (CollectionAlreadyRunningException exception)
-        {
-            return Conflict(new { message = exception.Message });
-        }
-        catch (HttpRequestException exception)
-        {
-            return Problem(statusCode: 503, title: exception.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized
-                ? "HH API отклонил запрос. Проверьте доступ приложения, HH_USER_AGENT и HH_AUTHORIZATION."
-                : "HH API временно недоступен. Сбор не завершён; повторите позже.");
-        }
+    [HttpPost("runs"), HttpPost("/api/v1/collector/collect")]
+    public async Task<IActionResult> Run(CancellationToken cancellation)
+    {
+        if (Request.Query.Count > 0 || Request.ContentLength > 0 || Request.Headers.ContainsKey("Transfer-Encoding"))
+            return Problem(statusCode: 400, title: "Запуск сбора не принимает параметры.");
+        try { return Accepted(await coordinator.RequestAsync(Guid.Parse(User.FindFirstValue("sub")!), cancellation)); }
+        catch (CollectionAlreadyRunningException) { return Problem(statusCode: 409, title: "Сбор уже поставлен в очередь или выполняется. Обновите статус."); }
     }
 }
