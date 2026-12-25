@@ -5,9 +5,9 @@ namespace MarketAnalyticsService.Domain;
 
 // Contracts of the HTTP sources; no references to another service's projects or database.
 public sealed record MarketVacancy(string Id, string Direction, string Level, string Region, bool Remote,
-    string[] Required, string[] Desired, string[] Mentioned, bool StructureRecognized = true, bool Excluded = false);
+    string[] Required, string[] Desired, string[] Mentioned, bool StructureRecognized = true, bool Excluded = false, string? AreaId = null);
 public sealed record MarketSnapshot(int SchemaVersion, string SnapshotId, DateTimeOffset CollectedAt, MarketVacancy[] Vacancies,
-    string? ClassifierVersion = null, long? CatalogVersion = null);
+    string? ClassifierVersion = null, long? CatalogVersion = null, string? LevelClassifierVersion = null);
 public sealed record MarketSkill(string Code, string Name, string[] Synonyms, string[] Directions);
 public sealed record MarketCatalog(int SchemaVersion, long Version, MarketSkill[] Skills);
 public sealed record SkillFrequency(string Skill, string Category, int Count, int? Delta);
@@ -16,7 +16,7 @@ public sealed record MarketTrend(string SnapshotId, DateTimeOffset Date, TrendVa
 public sealed record MarketStatistics(string Direction, string Source, long CatalogVersion, string SnapshotId,
     DateTimeOffset SnapshotDate, DateTimeOffset? PreviousSnapshotDate, int UpdateIntervalDays,
     int Total, int ExcludedVacancies, int UnspecifiedLevelCount, string[] Regions,
-    SkillFrequency[] Ranking, MarketTrend[] Trends, string? ClassifierVersion = null);
+    SkillFrequency[] Ranking, MarketTrend[] Trends, string? ClassifierVersion = null, string? LevelClassifierVersion = null);
 
 public static partial class MarketCalculator
 {
@@ -24,7 +24,7 @@ public static partial class MarketCalculator
     private static partial Regex Spaces();
     private static string Normalize(string term) => Spaces().Replace(term.Normalize(NormalizationForm.FormKC).Trim(), " ").ToUpperInvariant();
     public static MarketStatistics Calculate(MarketSnapshot[] history, MarketCatalog catalog,
-        string direction, string level, string region, string type, string query)
+        string direction, string level, string region, string type, string query, RegionScope? geography = null)
     {
         var codes = catalog.Skills.ToDictionary(skill => skill.Code, skill => skill.Name, StringComparer.Ordinal);
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -37,7 +37,8 @@ public static partial class MarketCalculator
                 names[key] = skill.Name;
             }
         string? Canonical(string term) => codes.GetValueOrDefault(term) ?? names.GetValueOrDefault(Normalize(term));
-        bool InRegion(MarketVacancy job) => region == "all" || job.Region == region || (region == "Удалённая работа" && job.Remote);
+        geography ??= RegionScope.Legacy(region == "all" ? [] : [region]);
+        bool InRegion(MarketVacancy job) => geography.Includes(job.Region, job.AreaId, job.Remote);
         MarketVacancy[] Scope(MarketSnapshot snapshot) => snapshot.Vacancies.Where(job => job.Direction == direction &&
             (level == "all" || job.Level == level) && InRegion(job)).ToArray();
         bool Eligible(MarketVacancy job) => job.StructureRecognized && !job.Excluded && job.Required.All(term => Canonical(term) is not null);
@@ -58,7 +59,8 @@ public static partial class MarketCalculator
         // A new extraction policy/catalogue changes the measured population, not the market.
         // Start a new trend series instead of reporting that change as demand growth.
         snapshots = snapshots.Where(snapshot => snapshot.ClassifierVersion == current.ClassifierVersion &&
-            snapshot.CatalogVersion == current.CatalogVersion).ToArray();
+            snapshot.CatalogVersion == current.CatalogVersion &&
+            (level == "all" || snapshot.LevelClassifierVersion == current.LevelClassifierVersion)).ToArray();
         var counts = snapshots.Select(Count).ToArray();
         var categories = new[] { "required", "desired", "mentioned" };
         // Demand is established by this direction's vacancies, even if a skill's
@@ -79,6 +81,6 @@ public static partial class MarketCalculator
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return new(direction, "vacancy-service", catalog.Version, current.SnapshotId, current.CollectedAt,
             snapshots.Length > 1 ? snapshots[1].CollectedAt : null, 5, scope.Count(Eligible), scope.Count(job => !Eligible(job)),
-            current.Vacancies.Count(job => job.Direction == direction && job.Level == "unspecified" && InRegion(job)), regions, ranking, trends, current.ClassifierVersion);
+            current.Vacancies.Count(job => job.Direction == direction && job.Level == "unspecified" && InRegion(job) && Eligible(job)), regions, ranking, trends, current.ClassifierVersion, current.LevelClassifierVersion);
     }
 }

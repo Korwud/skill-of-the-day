@@ -20,7 +20,7 @@ const sessionLock = (action) =>
     ? navigator.locks.request("skill-day-auth-refresh", action)
     : action();
 async function responseBody(response) {
-  if (response.status === 204 || response.status === 202) return null;
+  if (response.status === 204) return null;
   try {
     return await response.json();
   } catch {
@@ -32,7 +32,7 @@ export async function request(
   body,
   { method = "POST", authenticated = false, retry = true, service = "auth", signal } = {},
 ) {
-  const services = { auth: "auth", profile: "profile", skills: "skills", recommendations: "recommendations", market: "market", vacancies: "vacancies" };
+  const services = { auth: "auth", profile: "profile", skills: "skills", recommendations: "recommendations", market: "market", vacancies: "vacancies", collection: "collection" };
   if (!Object.hasOwn(services, service)) throw new Error("Неизвестный API-сервис.");
   const headers = {
     ...(body !== undefined ? { "Content-Type": "application/json" } : {}),

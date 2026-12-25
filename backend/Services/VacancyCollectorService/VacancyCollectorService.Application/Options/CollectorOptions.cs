@@ -6,6 +6,10 @@ public class CollectorOptions
 
     public int IntervalDays { get; set; } = 5;
     public bool ScheduledCollection { get; set; } = true;
+    public int RetryMinutes { get; set; } = 15;
+    public int PollSeconds { get; set; } = 30;
+    public int ProcessingTimeoutMinutes { get; set; } = 60;
+    public int CollectionTimeoutMinutes { get; set; } = 60;
 
     public int PageSize { get; set; } = 100;
 

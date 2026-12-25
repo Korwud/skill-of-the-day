@@ -3,7 +3,7 @@ import { request } from "../auth";
 import { useCatalog } from "./CatalogProvider";
 import Dashboard from "../pages/Dashboard";
 
-export default function ServerRoadmap({ profile, update, reloadProfile }) {
+export default function ServerRoadmap({ profile, update, reloadProfile, focusSkill }) {
   const { catalog } = useCatalog();
   const [result, setResult] = useState(null), [loading, setLoading] = useState(true),
     [error, setError] = useState(null), [layer, setLayer] = useState(null), [revision, setRevision] = useState(0);
@@ -41,6 +41,6 @@ export default function ServerRoadmap({ profile, update, reloadProfile }) {
       <a href="#/profile" className="button secondary">Настроить профиль</a>
     </> : <p role="status">Загружаем персональный план…</p>}
   </section>;
-  return <Dashboard profile={profile} update={update} result={result} processing={loading}
+  return <Dashboard profile={profile} update={update} result={result} processing={loading} focusSkill={focusSkill}
     blocked={loading || !!error} error={error} recalculate={retry} chooseLayer={setLayer} reloadProfile={reloadProfile} />;
 }

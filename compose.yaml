@@ -98,6 +98,7 @@ services:
       Auth__Address: http://auth-service:8080/
       Internal__Key: ${PROFILE_SERVICE_KEY:-local-development-only}
       Skills__Address: http://skill-service:8080/
+      Geography__Address: http://market-analytics-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       OTEL_BSP_SCHEDULE_DELAY: "500"
@@ -151,6 +152,7 @@ services:
       Profile__Address: http://profile-service:8080/
       Skills__Address: http://skill-service:8080/
       Vacancies__Provider: Http
+      Geography__Address: http://market-analytics-service:8080/
       Vacancies__Address: http://vacancy-service:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
@@ -311,12 +313,25 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Kafka__BootstrapServers: kafka:9092
-      Collector__ScheduledCollection: ${VACANCY_SCHEDULED_COLLECTION:-false}
+      Collector__ScheduledCollection: ${VACANCY_SCHEDULED_COLLECTION:-true}
+      Collector__IntervalDays: "5"
+      Collector__RetryMinutes: "15"
+      Collector__AutoMigrate: "true"
+      ConnectionStrings__DefaultConnection: Host=auth-db;Database=skill_day_auth;Username=auth
+      Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
+      Auth__Address: http://auth-service:8080/
+      Vacancies__Address: http://vacancy-service:8080/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       Hh__UserAgent: ${HH_USER_AGENT:-skill-of-the-day/1.0}
       Hh__Authorization: ${HH_AUTHORIZATION:-}
     ports:
       - "127.0.0.1:8083:8080"
     depends_on:
+      auth-db:
+        condition: service_healthy
+      vacancy-service:
+        condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
     restart: unless-stopped

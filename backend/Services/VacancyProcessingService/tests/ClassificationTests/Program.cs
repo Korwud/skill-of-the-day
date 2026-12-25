@@ -37,6 +37,8 @@ void Case(string name, string? text, bool recognized, string[] required, string[
         name + " :: " + JsonSerializer.Serialize(actual));
 }
 
+LevelCases.Verify(Check);
+
 Case("Russian sections and category precedence", "Требования:\nУверенное знание SQL и работа с Git\nБудет плюсом:\nDocker\nНаш стек:\n.NET", true,
     ["sql", "git"], ["docker"], ["dotnet"], ["SQL", "Docker"]);
 Case("English sections", "Requirements:\nStrong knowledge of SQL and Git\nNice to have:\nDocker\nBenefits:\n.NET", true,

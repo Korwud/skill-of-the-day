@@ -117,11 +117,12 @@ test("Saved profiles are validated and older skill names are migrated", () => {
         JSON.stringify({
           ...demoProfile,
           skills: ["Работа с требованиями", "Анализ требований", 3],
-          regions: ["Москва", "invalid"],
+          regions: ["Москва", "Казань", "hh:113", null, "", "hh:01"],
         }),
     };
     assert.deepEqual(loadProfile().skills, ["Анализ требований"]);
-    assert.deepEqual(loadProfile().regions, ["Москва"]);
+    // Existence is checked by the server's full dictionary, not a local four-city allowlist.
+    assert.deepEqual(loadProfile().regions, ["Москва", "Казань", "hh:113"]);
   } finally {
     globalThis.localStorage = original;
   }

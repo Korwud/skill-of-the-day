@@ -62,5 +62,8 @@ nunit-*.xml
 # Local wireframes and Figma import assets
 /figma-wireframes/
 
+# Private credentials and measured values for the local customer demonstration.
+/demo/.local/
+
 appsettings.Development.json
 .idea/

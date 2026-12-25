@@ -12,10 +12,12 @@ public class RegionService(IRegionClient client, IRegionRepository repository)
 
         var result = new List<Region>();
         
+        var seen = new HashSet<long>();
         foreach (var region in regions)
         {
-            FlattenRegion(region, result);
+            FlattenRegion(region, result, seen, [], []);
         }
+        if (result.Count == 0) throw new InvalidDataException("HH returned an empty region hierarchy.");
     
         await repository.AddRegions(result, cancellationToken);
     }
@@ -32,23 +34,27 @@ public class RegionService(IRegionClient client, IRegionRepository repository)
         await repository.DeleteRegions(cancellationToken);
     }
     
-    private static void FlattenRegion(RegionDto dto, List<Region> result)
+    private static void FlattenRegion(RegionDto dto, List<Region> result, HashSet<long> seen, long[] ancestors, string[] path)
     {
         if (dto is null || !long.TryParse(dto.Id, out var parsedId) || parsedId <= 0 ||
-            string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Length > 255 || dto.Areas is null)
+            string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Length > 255 || dto.Name.Any(char.IsControl) || dto.Areas is null ||
+            !seen.Add(parsedId) || seen.Count > 50000 || ancestors.Length >= 20)
             throw new InvalidDataException("HH returned an invalid region.");
         
         var region = new Region
         {
             Id = parsedId,
-            Name = dto.Name
+            Name = dto.Name,
+            ParentId = ancestors.Length > 0 ? ancestors[^1] : null,
+            Ancestors = ancestors,
+            Path = [.. path, dto.Name]
         };
     
         result.Add(region);
         
         foreach (var childDto in dto.Areas)
         {
-            FlattenRegion(childDto, result);
+            FlattenRegion(childDto, result, seen, [.. ancestors, parsedId], region.Path);
         }
     }
 }

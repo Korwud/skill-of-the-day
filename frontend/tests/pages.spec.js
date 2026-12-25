@@ -6,8 +6,28 @@ import { readFileSync } from "node:fs";
 const catalogFixture = JSON.parse(readFileSync(new URL("../../backend/Services/SkillService/catalog.example.json", import.meta.url), "utf8"));
 
 const serverProfiles = new WeakMap();
+const serverCollections = new WeakMap();
+async function selectRegion(page, name) {
+  await page.locator('.region-picker summary').click();
+  await page.getByLabel('Поиск региона').fill(name);
+  await page.getByLabel(name, { exact: true }).check();
+  await page.keyboard.press('Escape');
+}
 
 test.beforeEach(async ({ page }) => {
+  const collection = { scheduled: true, intervalDays: 5, retryMinutes: 15, checkedAt: '2026-12-25T10:00:00Z',
+    lastSuccessfulAt: '2026-12-23T08:00:00Z', nextRunAt: '2026-12-28T08:00:00Z', active: null,
+    history: [], snapshots: [], sourceAvailable: true };
+  serverCollections.set(page, collection);
+  await page.route('**/api/collection/admin/**', route => {
+    if (route.request().method() === 'POST') {
+      collection.active = { id: '00000000-0000-4000-8000-000000000001', status: 'queued', trigger: 'manual', createdAt: collection.checkedAt,
+        published: null, failed: null, error: null };
+      collection.history = [collection.active]; collection.nextRunAt = null;
+      return route.fulfill({ status: 202, json: collection.active });
+    }
+    return route.fulfill({ json: collection });
+  });
   let catalog = { ...catalogFixture, version: 1, skills: [...catalogFixture.skills] };
   const queue = [
     { id: 1, term: "Postgre SQL", count: 42 }, { id: 2, term: "RESTful", count: 32 },
@@ -39,6 +59,11 @@ test.beforeEach(async ({ page }) => {
       page: 1, pageSize: 25, catalogVersion: catalog.version } });
   });
   await page.route("**/api/market/statistics?**", route => route.fulfill({ status: 200, json: marketFixture(new URL(route.request().url()).searchParams) }));
+  await page.route("**/api/market/regions", route => route.fulfill({ status: 200, json: { schemaVersion: 1, version: 1, regions: [
+    { id: "113", name: "Россия", parentId: null, ancestors: [], path: ["Россия"] },
+    ...[["1", "Москва"], ["2", "Санкт-Петербург"], ["3", "Екатеринбург"], ["22", "Владивосток"]].map(([id, name]) =>
+      ({ id, name, parentId: "113", ancestors: ["113"], path: ["Россия", name] }))
+  ] } }));
   await page.route("**/api/skills/catalog", route => route.fulfill({ status: 200, json: catalog }));
   const reviewedJobs = [
     { id: "hh-1", title: "Системный аналитик API", required: ["sql"], structureRecognized: true, directions: ["analyst"] },
@@ -472,7 +497,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
     .getByLabel("Тип требования", { exact: true })
     .selectOption("desired");
   await expect(page.locator(".ranking-row .tag")).toHaveText("Желательный");
-  await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
+  await selectRegion(page, "Владивосток");
   await expect(page.locator(".ranking-list")).toContainText(
     "Нет вакансий для расчёта",
   );
@@ -957,6 +982,78 @@ test("Failed profile writes do not report success or change the saved server set
   await expect(page.getByLabel("Уровень", { exact: true })).toHaveValue("all");
 });
 
+test("Market skill selection opens a draft for its direction and keeps knowledge unchanged until saving", async ({ page }) => {
+  await partialProfile(page, { skills: ["Git"], level: "senior" });
+  const state = serverProfiles.get(page), original = structuredClone(state.profile);
+  await page.goto("/#/market");
+  await page.getByLabel("Направление", { exact: true }).selectOption("qa");
+  const row = page.locator(".ranking-row").filter({ has: page.getByText("Postman", { exact: true }) });
+  await expect(row.getByRole("link", { name: "Учесть в плане ↗" })).toHaveAttribute("href", "#/profile?tab=skills&direction=qa&skill=postman");
+  await row.getByRole("link", { name: "Учесть в плане ↗" }).click();
+  await expect(page.getByRole("heading", { name: "Ваш профиль", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Направление", { exact: true })).toHaveValue("qa");
+  await expect(page.getByLabel("Postman", { exact: true })).not.toBeChecked();
+  await expect(page.locator(".selected-skill-row")).toHaveCount(1);
+  expect(state.profile).toEqual(original);
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+  await expect(page).toHaveURL(/#\/plan\?direction=qa&skill=postman$/);
+  await expect(page.getByRole("region", { name: "Навык из публичной статистики" })).toContainText("Postman");
+  expect(state.profile.skills).toEqual(["Git"]);
+  expect(state.profile.level).toBe("senior");
+  expect(state.profile.regions).toEqual(original.regions);
+  await page.getByRole("button", { name: "Показать карточку навыка" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Postman", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("Отметить навык изученным")).not.toBeChecked();
+});
+
+test("Guest selection survives registration and login without creating a learned skill", async ({ page }) => {
+  let signedIn = false;
+  await page.route("**/api/auth/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/config")) return route.fulfill({ status: 200, json: { requireConfirmedEmail: false } });
+    if (path.endsWith("/login")) signedIn = true;
+    if (path.endsWith("/login") || path.endsWith("/refresh")) return route.fulfill({ status: signedIn ? 200 : 401,
+      json: signedIn ? { accessToken: "browser-test-token", expiresIn: 600, user: { id: "browser-test-user", email: "guest@example.test", roles: ["User"] } } : { title: "Войдите" } });
+    return route.fallback();
+  });
+  await page.goto("/#/market");
+  await page.locator(".ranking-row").filter({ has: page.getByText("SQL", { exact: true }) }).getByRole("link", { name: "Учесть в плане ↗" }).click();
+  await expect(page.getByRole("heading", { name: "С возвращением", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Регистрация", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Создайте профиль", exact: true })).toBeVisible();
+  await page.getByLabel("Электронная почта", { exact: true }).fill("guest@example.test");
+  await page.getByLabel("Пароль", { exact: true }).fill("A long test passphrase 24680");
+  await page.getByLabel("Повторите пароль", { exact: true }).fill("A long test passphrase 24680");
+  await page.getByRole("button", { name: "Зарегистрироваться", exact: true }).click();
+  await page.getByRole("link", { name: "Перейти ко входу" }).click();
+  await expect(page.getByRole("heading", { name: "С возвращением", exact: true })).toBeVisible();
+  await page.getByLabel("Электронная почта", { exact: true }).fill("guest@example.test");
+  await page.getByLabel("Пароль", { exact: true }).fill("A long test passphrase 24680");
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/#\/profile\?tab=skills&direction=analyst&skill=sql$/);
+  await expect(page.getByRole("region", { name: "Выбранный навык из статистики" })).toContainText("SQL");
+  await expect(page.getByLabel("SQL", { exact: true })).not.toBeChecked();
+  expect(serverProfiles.get(page).profile).toBeNull();
+});
+
+test("Changing selection on the same page updates its draft; failed saves retain the intent", async ({ page }) => {
+  await partialProfile(page);
+  await page.goto("/#/profile?tab=skills&direction=analyst&skill=sql");
+  await expect(page.locator(".selected-skill-row")).toContainText("SQL");
+  await page.goto("/#/profile?tab=skills&direction=qa&skill=postman");
+  await expect(page.locator(".selected-skill-row")).toContainText("Postman");
+  await page.getByRole("button", { name: "Показать все навыки" }).click();
+  await expect(page.getByLabel("SQL", { exact: true })).toBeVisible();
+  await page.getByLabel("Postman", { exact: true }).check();
+  await page.route("**/api/profile/me", route => route.request().method() === "PUT"
+    ? route.fulfill({ status: 503, json: { title: "Сервис профиля временно недоступен." } }) : route.fallback());
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("недоступен");
+  await expect(page).toHaveURL(/direction=qa&skill=postman/);
+  await expect(page.getByLabel("Postman", { exact: true })).toBeChecked();
+  expect(serverProfiles.get(page).profile.direction).toBe("analyst");
+});
+
 test("Learning progress reflects studied skills, including zero and saved changes", async ({ page }) => {
   await page.goto("/#/plan");
   const progress = page.getByRole("progressbar", { name: /Изучение базовых навыков/ });
@@ -1044,7 +1141,7 @@ test("Example steps share an axis and chart bar heights follow a common linear s
       expect(Math.abs(bar.bottom - scale.bottom)).toBeLessThan(1);
     }
     expect(new Set(bars.map(bar => bar.height)).size).toBeGreaterThan(1);
-    await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
+    await selectRegion(page, "Владивосток");
     await expect(page.locator(".trends")).toContainText("Нет навыков для сравнения");
     await expect(page.locator(".chart-bar")).toHaveCount(0);
     await fits(page);
@@ -1121,4 +1218,100 @@ test.describe("Glossary on touch devices", () => {
     await expect(tooltip).toHaveCount(0);
     await page.screenshot({ path: "/tmp/skill-day-plan-reviewed-mobile.png", fullPage: true });
   });
+});
+
+test("Region search distinguishes equal city names and keeps exact country matches above the result limit", async ({ page }) => {
+  const nested = (id, name, parentId, path) => ({ id, name, parentId, path, ancestors: [parentId] });
+  await page.route('**/api/market/regions', route => route.fulfill({ json: { schemaVersion: 1, version: 5, regions: [
+    ...Array.from({ length: 150 }, (_, i) => nested(String(1000 + i), `Город ${i}`, '113', ['Россия', `Город ${i}`])),
+    { id: '113', name: 'Россия', parentId: null, ancestors: [], path: ['Россия'] },
+    { id: '40', name: 'Другая страна', parentId: null, ancestors: [], path: ['Другая страна'] },
+    nested('67', 'Одинаковый город', '113', ['Россия', 'Одинаковый город']),
+    nested('41', 'Одинаковый город', '40', ['Другая страна', 'Одинаковый город'])
+  ] } }));
+  await page.goto('/#/profile?tab=regions');
+  await page.locator('.region-picker summary').click();
+  await page.getByLabel('Поиск региона').fill('Россия');
+  await expect(page.locator('.region-scroll input')).toHaveCount(100);
+  await expect(page.locator('.region-scroll input').first()).toHaveAccessibleName('Россия');
+  await page.getByLabel('Россия', { exact: true }).check();
+  await page.getByLabel('Поиск региона').fill('Одинаковый');
+  await expect(page.locator('.region-scroll input')).toHaveCount(2);
+  await page.getByLabel('Другая страна · Одинаковый город', { exact: true }).check();
+  await page.keyboard.press('Escape');
+  const saved = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/api/profile/me'));
+  await page.getByRole('button', { name: 'Сохранить изменения', exact: true }).click();
+  expect((await saved).postDataJSON().regions).toEqual(['Москва', 'Удалённая работа', 'hh:113', 'hh:41']);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Убрать Другая страна · Одинаковый город', exact: true })).toBeVisible();
+});
+
+test("An unavailable region dictionary shows a retry without inventing city options", async ({ page }) => {
+  let available = false;
+  await page.route('**/api/market/regions', route => route.fulfill(available
+    ? { json: { schemaVersion: 1, version: 1, regions: [{ id: '113', name: 'Россия', parentId: null, ancestors: [], path: ['Россия'] }] } }
+    : { status: 503, json: { title: 'Справочник регионов недоступен' } }));
+  await page.goto('/#/profile?tab=regions');
+  await page.locator('.region-picker summary').click();
+  await expect(page.getByRole('alert')).toContainText('Справочник регионов недоступен');
+  await expect(page.locator('.region-scroll input')).toHaveCount(0);
+  available = true;
+  await page.getByRole('button', { name: 'Повторить загрузку регионов', exact: true }).click();
+  await expect(page.getByLabel('Россия', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Collection panel distinguishes loading, downstream processing, completion and failures', async ({ page }) => {
+  await page.goto('/#/admin');
+  const panel = page.getByRole('region', { name: 'Обновление вакансий', exact: true });
+  await expect(panel).toContainText('каждые 5 дней');
+  await expect(panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true })).toBeEnabled();
+  await panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true }).click();
+  await expect(panel).toContainText('В очереди');
+  await expect(panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true })).toBeDisabled();
+  const collection = serverCollections.get(page);
+  collection.active.status = 'processing';
+  collection.snapshots = [{ direction: 'qa', received: 2, expected: 5, complete: false }];
+  await panel.getByRole('button', { name: 'Обновить статус сбора', exact: true }).click();
+  await expect(panel).toContainText('Обработка и сохранение');
+  await expect(panel).toContainText('2 / 5');
+  collection.active.status = 'failed'; collection.active.error = 'Обработка не завершена. Предыдущий срез сохранён.';
+  collection.active = null;
+  await panel.getByRole('button', { name: 'Обновить статус сбора', exact: true }).click();
+  await expect(panel).toContainText('Активного сбора нет');
+  await panel.getByText('История запусков', { exact: true }).click();
+  await expect(panel).toContainText('Обработка не завершена. Предыдущий срез сохранён.');
+  await page.route('**/api/collection/admin/status', route => route.fulfill({ status: 503, json: { title: 'История сборов недоступна' } }));
+  await panel.getByRole('button', { name: 'Обновить статус сбора', exact: true }).click();
+  await expect(panel.getByRole('alert')).toContainText('Показан последний полученный статус');
+  await expect(panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true })).toBeDisabled();
+});
+
+test('A collection start error stays visible after successful status refresh', async ({ page }) => {
+  await page.route('**/api/collection/admin/runs', route => route.fulfill({ status: 409, json: { title: 'Сбор уже поставлен в очередь' } }));
+  await page.goto('/#/admin');
+  const panel = page.getByRole('region', { name: 'Обновление вакансий', exact: true });
+  await panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true }).click();
+  await expect(panel.getByRole('alert')).toContainText('Сбор уже поставлен в очередь');
+});
+
+test('An older status response cannot unlock the start button after a run was accepted', async ({ page }) => {
+  await page.goto('/#/admin');
+  const panel = page.getByRole('region', { name: 'Обновление вакансий', exact: true });
+  await expect(panel).toContainText('Активного сбора нет');
+  let release, entered;
+  const ready = new Promise(resolve => { entered = resolve; });
+  const old = structuredClone(serverCollections.get(page));
+  await page.route('**/api/collection/admin/status', async route => {
+    entered(); await new Promise(resolve => { release = resolve; });
+    return route.fulfill({ json: old });
+  });
+  await panel.getByRole('button', { name: 'Обновить статус сбора', exact: true }).click();
+  await ready;
+  await panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true }).click();
+  await expect(panel).toContainText('В очереди');
+  const response = page.waitForResponse(item => item.url().endsWith('/api/collection/admin/status'));
+  release(); await response;
+  await expect(panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true })).toBeDisabled();
+  await expect(panel).toContainText('В очереди');
 });

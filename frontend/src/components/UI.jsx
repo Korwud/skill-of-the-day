@@ -5,7 +5,7 @@ import Term from "./Term";
 export function LevelSelect({ value = "all", onChange, disabled = false }) {
   return (
     <label className="level-filter">
-      Уровень
+      <Term name="level" />
       <select
         aria-label="Уровень"
         value={value}

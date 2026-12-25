@@ -3,13 +3,17 @@ import { loadProfile } from "../data";
 import { request } from "../auth";
 import ServerRoadmap from "./ServerRoadmap";
 import Profile from "../pages/Profile";
+import { useCatalog } from "./CatalogProvider";
+import { skillIntent } from "../navigation";
 
 const profileRequest = (path, body, options = {}) => request(path, body,
   { ...options, service: "profile", authenticated: true });
 const settings = (profile) => ({ direction: profile.direction, level: profile.level,
   regions: profile.regions, skills: profile.skills, version: profile.version });
 
-export default function ServerProfile({ user, route }) {
+export default function ServerProfile({ user, route, hash }) {
+  const { catalog } = useCatalog();
+  const intent = skillIntent(hash, catalog);
   const [profile, setProfile] = useState(null), [loading, setLoading] = useState(true),
     [saving, setSaving] = useState(false), [error, setError] = useState("");
   const pending = useRef(false), mounted = useRef(true);
@@ -64,8 +68,8 @@ export default function ServerProfile({ user, route }) {
     {error && <section className="container profile-error notice" role="alert"><p>{error}</p><button className="button secondary" onClick={load}>Загрузить актуальный профиль</button></section>}
     {saving && <p role="status" className="container small">Сохраняем настройки…</p>}
     <fieldset className="server-profile-content" disabled={saving} aria-label="Персональные настройки" aria-busy={saving}>
-      {route === "plan" ? <ServerRoadmap profile={{ ...profile, email: user.email }} update={update} reloadProfile={load} />
-        : <Profile profile={{ ...profile, email: user.email }} update={update} onDelete={() => { try { localStorage.removeItem(legacyKey); } catch {} }} />}
+      {route === "plan" ? <ServerRoadmap profile={{ ...profile, email: user.email }} focusSkill={profile.direction === intent?.direction ? intent.skill : null} update={update} reloadProfile={load} />
+        : <Profile profile={{ ...profile, email: user.email }} intent={intent} update={update} onDelete={() => { try { localStorage.removeItem(legacyKey); } catch {} }} />}
     </fieldset>
   </>;
 }

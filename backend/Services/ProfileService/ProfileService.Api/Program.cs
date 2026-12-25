@@ -52,6 +52,13 @@ builder.Services.AddHttpClient<SkillCatalogClient>(client =>
 {
     client.BaseAddress = skillsUri; client.Timeout = TimeSpan.FromSeconds(4);
 });
+var geographyAddress = builder.Configuration["Geography:Address"] ?? "http://market-analytics-service:8080/";
+if (!Uri.TryCreate(geographyAddress, UriKind.Absolute, out var geographyUri) || geographyUri.Scheme is not ("http" or "https") ||
+    !string.IsNullOrEmpty(geographyUri.UserInfo) || !string.IsNullOrEmpty(geographyUri.Query) || !string.IsNullOrEmpty(geographyUri.Fragment))
+    throw new InvalidOperationException("Geography:Address must be an HTTP(S) URL without credentials, query or fragment.");
+builder.Services.AddHttpClient<RegionCatalogClient>(client => {
+    client.BaseAddress = new Uri(geographyAddress.TrimEnd('/') + "/"); client.Timeout = TimeSpan.FromSeconds(8); client.MaxResponseContentBufferSize = 16_000_000;
+});
 
 builder.Services.AddAuthentication("Session").AddScheme<AuthenticationSchemeOptions, SessionAuthentication>("Session", _ => { });
 builder.Services.AddAuthorization();
@@ -81,6 +88,7 @@ app.Use(async (http, next) =>
     http.Response.Headers.CacheControl = "no-store";
     try { await next(); }
     catch (CatalogUnavailableException) { await Results.Problem(statusCode: 503, title: "Справочник навыков временно недоступен. Настройки не изменены.").ExecuteAsync(http); }
+    catch (RegionCatalogUnavailableException) { await Results.Problem(statusCode: 503, title: "Справочник регионов временно недоступен. Настройки не изменены.").ExecuteAsync(http); }
 });
 
 app.UseAuthentication();
@@ -109,12 +117,16 @@ profiles.MapGet("/me", async (ClaimsPrincipal user, IProfileRepository repositor
     Results.Ok(await repository.GetAsync(UserId(user), cancellation) ?? UserProfile.Empty(UserId(user))))
     .WithSummary("Получить свой профиль; version=0 означает, что настройки ещё не сохранены.");
 
-profiles.MapPut("/me", async (SaveProfileRequest request, ClaimsPrincipal user, IProfileRepository repository, SkillCatalogClient catalogClient, CancellationToken cancellation) =>
+profiles.MapPut("/me", async (SaveProfileRequest request, ClaimsPrincipal user, IProfileRepository repository, SkillCatalogClient catalogClient, RegionCatalogClient regionClient, CancellationToken cancellation) =>
 {
     var catalog = await catalogClient.GetAsync(cancellation);
     var errors = ProfileCatalog.Validate(request, catalog.Skills.Select(skill => skill.Name));
     
     if (errors.Count > 0) return Results.ValidationProblem(errors, title: "Проверьте настройки профиля.");
+    var geography = await regionClient.ResolveAsync(request.Regions!, cancellation);
+    if (geography.Invalid.Length > 0) return Results.ValidationProblem(new Dictionary<string, string[]> {
+        ["regions"] = ["Некоторые регионы отсутствуют в справочнике. Обновите список регионов и повторите выбор."]
+    }, title: "Проверьте настройки профиля.");
 
     try
     {
@@ -133,13 +145,15 @@ profiles.MapPut("/me", async (SaveProfileRequest request, ClaimsPrincipal user, 
 profiles.MapDelete("/me", async (ClaimsPrincipal user, IProfileRepository repository, CancellationToken cancellation) =>
 { await repository.DeleteAsync(UserId(user), cancellation); return Results.NoContent(); }).WithSummary("Сбросить свой профиль.");
 
-profiles.MapGet("/catalog", async (SkillCatalogClient catalogClient, CancellationToken cancellation) =>
+profiles.MapGet("/catalog", async (SkillCatalogClient catalogClient, RegionCatalogClient regionClient, CancellationToken cancellation) =>
 {
     var catalog = await catalogClient.GetAsync(cancellation);
+    var geography = await regionClient.GetAsync(cancellation);
     return Results.Ok(new { version = catalog.Version, skills = catalog.Skills.Select(skill => skill.Name).ToArray(),
         directions = ProfileCatalog.Directions.ToDictionary(code => code,
         code => catalog.Skills.Where(skill => skill.Directions.Contains(code)).Select(skill => skill.Name).ToArray()),
-        levels = ProfileCatalog.Levels, regions = ProfileCatalog.Regions });
+        levels = ProfileCatalog.Levels, regions = geography.Regions.Select(region => region.Name).Distinct().Append("Удалённая работа").ToArray(),
+        regionOptions = geography.Regions, regionVersion = geography.Version });
 }).WithSummary("Все допустимые навыки и рекомендуемые группы по направлениям из SkillService.");
 
 app.MapDelete("/internal/profiles/{id:guid}", async (Guid id, HttpContext http, IProfileRepository repository, CancellationToken cancellation) =>

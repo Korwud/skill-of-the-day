@@ -28,6 +28,8 @@ before(async () => {
     }
     if (path === "/profile/me") return response.end(JSON.stringify(profile));
     if (path === "/skills/catalog") return response.end(JSON.stringify(catalog));
+    if (path === "/internal/regions/resolve") return response.end(JSON.stringify({ schemaVersion: 1, version: 3,
+      areaIds: ["113", "1", "66", "67"], names: ["Россия", "Москва", "Тестовая область"], invalid: [] }));
     if (path === "/vacancies/snapshots/latest") return response.end(JSON.stringify(snapshot));
     response.writeHead(404); response.end('{}');
   });
@@ -37,7 +39,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   service = spawn("dotnet", ["bin/Release/net10.0/RecommendationService.Api.dll", "--urls", base], { cwd: project,
     env: { ...process.env, ASPNETCORE_ENVIRONMENT: "Development", Auth__Address: upstream, Profile__Address: upstream, Skills__Address: upstream,
-      Vacancies__Provider: "Http", Vacancies__Address: upstream }, stdio: ["ignore", "pipe", "pipe"] });
+      Vacancies__Provider: "Http", Vacancies__Address: upstream, Geography__Address: upstream }, stdio: ["ignore", "pipe", "pipe"] });
   service.stdout.on("data", chunk => { logs += chunk; }); service.stderr.on("data", chunk => { logs += chunk; });
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
@@ -188,4 +190,24 @@ test("Only the profile receives the user's Bearer; repeated calculation is deter
   const doc = await fetch(base + "/recommendations/openapi/v1.json").then(response => response.json());
   assert.equal(doc.servers[0].url, "/api");
   assert.ok(doc.paths["/recommendations/plan"]); assert.ok(!doc.paths["/health/ready"]);
+});
+
+test("HH region IDs select descendants, distinguish equal city names and combine with remote work", async () => {
+  const template = snapshot.vacancies.find(job => job.direction === "analyst");
+  snapshot.vacancies = [
+    { ...template, id: "local", region: "Одинаковый город", areaId: "67", remote: false },
+    { ...template, id: "foreign", region: "Одинаковый город", areaId: "41", remote: false },
+    { ...template, id: "ambiguous-legacy", region: "Одинаковый город", remote: false },
+    { ...template, id: "old-moscow", region: "Москва", remote: false },
+    { ...template, id: "foreign-remote", region: "Other", areaId: "40", remote: true }
+  ];
+  profile.regions = ["hh:113"];
+  assert.deepEqual((await plan()).jobs.map(job => job.id).sort(), ["local", "old-moscow"]);
+  assert.ok(received.some(item => item.path === "/internal/regions/resolve" && item.bearer === undefined));
+  profile.regions.push("Удалённая работа");
+  assert.deepEqual((await plan()).jobs.map(job => job.id).sort(), ["foreign-remote", "local", "old-moscow"]);
+  failure = { path: "/internal/regions/resolve", status: 503 };
+  await plan("", { expected: 503 });
+  profile.regions = [];
+  assert.equal((await plan()).total, 5, "all regions must not silently mean Russia");
 });

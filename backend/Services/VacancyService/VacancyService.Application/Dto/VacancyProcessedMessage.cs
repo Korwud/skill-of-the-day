@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace VacancyService.Application.Dto;
 
 public class VacancyProcessedMessage
@@ -7,6 +9,10 @@ public class VacancyProcessedMessage
     public int? ExpectedVacancies { get; set; }
     public string? Region { get; set; }
     public string Level { get; set; } = "unspecified";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LevelClassifierVersion { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LevelClassificationIssue { get; set; }
     public bool Remote { get; set; }
     public bool StructureRecognized { get; set; }
     public string[] Required { get; set; } = [];
@@ -38,6 +44,8 @@ public class VacancyProcessedMessage
     public string? Area { get; set; }
 
     public string? Experience { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExperienceId { get; set; }
 
     public string? Employment { get; set; }
 

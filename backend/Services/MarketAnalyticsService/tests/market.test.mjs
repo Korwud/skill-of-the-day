@@ -35,6 +35,8 @@ before(async () => {
     if (mode === 'wrong-direction') data[0].vacancies[0].direction = 'qa';
     if (mode === 'new-classifier') data[0].classifierVersion = 'hh-key-skills-v1';
     if (mode === 'new-catalog') data[0].catalogVersion = 8;
+    if (mode === 'new-level-classifier') data[0].levelClassifierVersion = 'hh-title-level-v1';
+    if (mode === 'excluded-unspecified') data[0].vacancies[3].level = 'unspecified';
     response.end(JSON.stringify(direction !== 'analyst' || mode === 'absent' ? [] :
       mode === 'empty' ? [{ ...data[0], vacancies: [] }] : mode === 'single' ? data.slice(0, 1) : data));
   });
@@ -89,6 +91,15 @@ test('Level, region, requirement type and search filters apply on the server', a
   const empty = await (await get('?region=' + encodeURIComponent('Владивосток'))).json();
   assert.equal(empty.total, 0); assert.deepEqual(empty.ranking, []);
 });
+test('The unspecified-grade notice counts only eligible vacancies in the current geography', async () => {
+  mode = 'excluded-unspecified';
+  try {
+    const all = await (await get()).json();
+    assert.equal(all.total, 3); assert.equal(all.unspecifiedLevelCount, 1);
+    const city = await (await get('?region=' + encodeURIComponent('Москва'))).json();
+    assert.equal(city.unspecifiedLevelCount, 0);
+  } finally { mode = 'ok'; }
+});
 test('Observed demand is counted even when catalogue directions have not been curated yet', async () => {
   const git = catalog.skills.find(skill => skill.code === 'git');
   const previous = git.directions;
@@ -116,6 +127,18 @@ test('Changing the extraction policy or catalogue starts a new trend series', as
     assert.ok(value.ranking.every(item => item.delta === null));
   }
   mode = 'ok';
+});
+test('Changing the grade policy resets filtered trends but preserves the all-level series', async () => {
+  mode = 'new-level-classifier';
+  try {
+    const filtered = await (await get('?level=junior')).json();
+    assert.equal(filtered.previousSnapshotDate, null);
+    assert.equal(filtered.levelClassifierVersion, 'hh-title-level-v1');
+    assert.ok(filtered.ranking.every(item => item.delta === null));
+    const all = await (await get('?level=all')).json();
+    assert.equal(all.trends.length, 2);
+    assert.equal(all.previousSnapshotDate, '2026-12-16T08:00:00+00:00');
+  } finally { mode = 'ok'; }
 });
 test('Missing snapshots are unavailable; a completed empty snapshot is valid', async () => {
   mode = 'absent'; assert.equal((await get()).status, 503);

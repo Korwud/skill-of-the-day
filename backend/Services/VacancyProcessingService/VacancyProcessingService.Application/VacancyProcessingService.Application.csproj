@@ -7,6 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <ProjectReference Include="../../../Shared/VacancyLevels/VacancyLevels.csproj" />
       <ProjectReference Include="..\VacancyProcessingService.Domain\VacancyProcessingService.Domain.csproj" />
     </ItemGroup>
 

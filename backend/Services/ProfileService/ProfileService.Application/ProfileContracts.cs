@@ -21,15 +21,16 @@ public static class ProfileCatalog
 {
     public static readonly string[] Directions = ["analyst", "csharp", "qa"];
     public static readonly string[] Levels = ["all", "intern", "junior", "middle", "senior"];
-    public static readonly string[] Regions = ["Москва", "Санкт-Петербург", "Екатеринбург", "Владивосток", "Удалённая работа"];
 
     public static Dictionary<string, string[]> Validate(SaveProfileRequest request, IEnumerable<string> skillNames)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.Direction is null || !Directions.Contains(request.Direction)) errors["direction"] = ["Выберите поддерживаемое направление."];
         if (request.Level is null || !Levels.Contains(request.Level)) errors["level"] = ["Выберите поддерживаемый уровень."];
-        if (request.Regions is null || request.Regions.Length > Regions.Length || request.Regions.Any(region => !Regions.Contains(region)))
-            errors["regions"] = ["Проверьте список регионов. Пустой список означает всю Россию."];
+        if (request.Regions is null || request.Regions.Length > 50 || request.Regions.Any(region => string.IsNullOrWhiteSpace(region) || region.Length > 255 || region.Any(char.IsControl) ||
+            region.StartsWith("hh:", StringComparison.Ordinal) && (!long.TryParse(region.AsSpan(3), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var id) || id <= 0 || region != "hh:" + id.ToString(System.Globalization.CultureInfo.InvariantCulture))))
+            errors["regions"] = ["Выберите до 50 регионов. Без выбора учитываются все регионы собранных вакансий."];
         var skills = skillNames.ToHashSet(StringComparer.Ordinal);
         if (request.Skills is null || request.Skills.Length > skills.Count || request.Skills.Any(skill => skill is null || !skills.Contains(skill)))
             errors["skills"] = ["Выберите навыки из справочника."];

@@ -277,8 +277,9 @@ export function loadProfile(storageKey = "skill-day-profile") {
         ),
       ],
       regions: saved.regions.filter(
-        (r) => regions.includes(r) || r === "Удалённая работа",
-      ),
+        (r) => typeof r === "string" && r.trim().length > 0 && r.length <= 255 && !/[\x00-\x1f\x7f]/.test(r) &&
+          (!r.startsWith("hh:") || /^hh:[1-9]\d*$/.test(r)),
+      ).slice(0, 50),
       email: typeof saved.email === "string" ? saved.email : "",
     };
   } catch {

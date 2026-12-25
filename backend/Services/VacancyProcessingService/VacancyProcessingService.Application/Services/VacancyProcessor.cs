@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using VacancyProcessingService.Application.Interfaces;
 using VacancyProcessingService.Application.Models;
 using VacancyProcessingService.Domain.Messages;
+using VacancyLevels;
 
 namespace VacancyProcessingService.Application.Services;
 
@@ -72,6 +73,7 @@ public class VacancyProcessor : IVacancyProcessor
             cleaningIssues = ["html-cleaning-timeout"];
         }
 
+        var level = TitleLevelClassifier.Classify(vacancy.Name);
         return new VacancyProcessedMessage
         {
             Snapshot = message.Snapshot,
@@ -86,6 +88,9 @@ public class VacancyProcessor : IVacancyProcessor
             Source = message.Source,
 
             Title = vacancy.Name,
+            Level = level.Level,
+            LevelClassifierVersion = TitleLevelClassifier.Version,
+            LevelClassificationIssue = level.Issue,
             Description = description,
             ClassificationIssues = cleaningIssues,
 
@@ -95,6 +100,7 @@ public class VacancyProcessor : IVacancyProcessor
             Remote = (vacancy.WorkFormat ?? []).Any(format => format?.Id == "REMOTE"),
 
             Experience = vacancy.Experience?.Name,
+            ExperienceId = vacancy.Experience?.Id,
             Employment = vacancy.EmploymentForm?.Name,
 
             WorkFormat = string.Join(
