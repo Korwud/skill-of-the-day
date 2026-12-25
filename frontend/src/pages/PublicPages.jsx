@@ -31,7 +31,7 @@ function MarketCard({ direction, level }) {
         <span className="market-count"><span className="sr-only">{countLabel(item.category)}: </span>{item.count}</span>
       </div>)}
       {!data.ranking.length && <p className="empty-message">Для выбранного уровня пока нет учтённых ключевых навыков.</p>}
-      {data.excludedVacancies > 0 && <p className="small muted">Не учтено вакансий: {data.excludedVacancies}. Список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена.</p>}
+      {data.excludedVacancies > 0 && <p className="small muted">Не учтено вакансий: {data.excludedVacancies}. Вакансия не соответствует направлению, список ключевых навыков пуст или содержит неизвестные навыки либо вакансия исключена вручную.</p>}
     </>}
   </article>;
 }
@@ -127,7 +127,7 @@ export function Market() {
     [type, setType] = useState("all"), [query, setQuery] = useState("");
   const state = useMarketData({ direction, level, region, type, query });
   const { data } = state;
-  const keySkillsOnly = data?.classifierVersion === "hh-key-skills-v1";
+  const keySkillsOnly = ["hh-key-skills-v1", "hh-key-skills-auto-v2"].includes(data?.classifierVersion);
   useEffect(() => { if (keySkillsOnly && type !== "all") setType("all"); }, [keySkillsOnly, type]);
   return <section className="container page">
     <h1>Какие навыки нужны работодателям</h1>
@@ -164,8 +164,8 @@ export function Market() {
       </div>}
     </section>
     {data && <>
-      {data.excludedVacancies > 0 && <p className="notice">Не учтено вакансий: {data.excludedVacancies}. Список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена из расчёта.</p>}
-      {data.unspecifiedLevelCount > 0 && <p className="small muted">У {data.unspecifiedLevelCount} вакансий уровень не определён. Они доступны при выборе «Все уровни».</p>}
+      {data.excludedVacancies > 0 && <p className="notice">Не учтено вакансий: {data.excludedVacancies}. Вакансия не соответствует направлению, список ключевых навыков пуст или содержит неизвестные навыки либо вакансия исключена вручную.</p>}
+      {data.unspecifiedLevelCount > 0 && <p className="small muted">У {data.unspecifiedLevelCount} вакансий уровень не определён. Они доступны при выборе «Уровень не указан» или «Все уровни».</p>}
       <SkillTrends snapshots={data.trends} intervalDays={data.updateIntervalDays} />
     </>}
     <div className="notice">Рейтинг показывает навыки сохранённых вакансий HH. Персональный порядок изучения зависит от ваших навыков.</div>

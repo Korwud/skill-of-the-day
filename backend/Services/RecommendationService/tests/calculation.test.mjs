@@ -211,3 +211,38 @@ test("HH region IDs select descendants, distinguish equal city names and combine
   profile.regions = [];
   assert.equal((await plan()).total, 5, "all regions must not silently mean Russia");
 });
+
+
+test("Explicit grade alternatives and unknown grades use identical eligibility rules in the roadmap", async () => {
+  const previous = structuredClone(snapshot.vacancies), previousProfile = structuredClone(profile);
+  const template = snapshot.vacancies.find(job => job.direction === "analyst");
+  try {
+    profile.direction = "analyst"; profile.regions = [];
+    snapshot.vacancies = [
+      { ...template, id: "options", level: "unspecified", levels: ["middle", "senior"], structureRecognized: true, required: ["SQL"], excluded: false },
+      { ...template, id: "unknown", level: "unspecified", levels: [], structureRecognized: true, required: ["SQL"], excluded: false },
+      { ...template, id: "industrial", level: "unspecified", levels: [], directionRelevant: false, structureRecognized: true, required: ["SQL"], excluded: false }
+    ];
+    for (const [level, ids] of [["middle", ["options"]], ["senior", ["options"]], ["unspecified", ["unknown"]], ["all", ["options", "unknown"]]]) {
+      profile.level = level;
+      const value = await plan(); assert.deepEqual(value.jobs.map(job => job.id).sort(), ids);
+    }
+    assert.equal((await plan()).excludedVacancies, 1);
+    snapshot.vacancies[0].levels = ["executive"]; await plan("", { expected: 503 });
+  } finally { snapshot.vacancies = previous; Object.assign(profile, previousProfile); }
+});
+
+test("A growing automatic catalogue supports more than 256 skills without dropping vacancies", async () => {
+  const previousCatalog = structuredClone(catalog), previousProfile = structuredClone(profile), previousJobs = structuredClone(snapshot.vacancies);
+  try {
+    const extra = Array.from({length: 400}, (_, index) => ({code: `auto-scale-${index}`, name: `Auto scale ${index}`, synonyms: [], directions: ['analyst'], basicFor: []}));
+    catalog.skills = [...catalog.skills, ...extra]; catalog.version++;
+    profile.direction = 'analyst'; profile.level = 'all'; profile.regions = []; profile.skills = ['Git'];
+    const template = previousJobs.find(job => job.direction === 'analyst');
+    snapshot.vacancies = extra.map((skill,index) => ({...template,id:`scale-${index}`,required:[skill.code],desired:[],mentioned:[],excluded:false,structureRecognized:true,levels:[]}));
+    const result = await plan();
+    assert.equal(result.total, 400); assert.equal(result.steps.length, 400);
+    assert.equal(result.steps.at(-1).afterCoverage, 400);
+    assert.equal(new Set(result.jobs.map(job => job.id)).size, 400);
+  } finally { Object.assign(catalog,previousCatalog); Object.assign(profile,previousProfile); snapshot.vacancies = previousJobs; }
+});

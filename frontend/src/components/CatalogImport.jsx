@@ -56,6 +56,7 @@ export default function CatalogImport() {
   return <section className="panel catalog-import" aria-labelledby="catalog-import-title">
     <h2 id="catalog-import-title">Справочник навыков · импорт JSON</h2>
     <p>В справочнике: {catalog.skills.length} навыков. Версия: {catalog.version}.</p>
+    <p>После сбора справочник автоматически пополняется ключевыми навыками подходящих вакансий HH. Известные названия и синонимы используют прежние ID; отклонённые администратором названия автоматически не добавляются.</p>
     <p>Загрузите навыки, синонимы и признак базового навыка по направлениям. Импорт дополняет справочник и обновляет записи по коду. Отсутствующие записи сохраняются.</p>
     <fieldset className="catalog-import-controls" disabled={busy} aria-busy={busy}>
       <div className="actions">

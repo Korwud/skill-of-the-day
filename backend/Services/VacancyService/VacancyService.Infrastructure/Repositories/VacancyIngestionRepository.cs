@@ -90,7 +90,7 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
         // vacancies exist; read metadata and records in one MVCC snapshot.
         var documents = await connection.QueryAsync<string>(new("""
             SELECT jsonb_build_object('snapshotId', s.external_id, 'collectedAt', s.collected_at AT TIME ZONE 'UTC',
-              'vacancies', COALESCE((SELECT jsonb_agg((v.payload - 'description' - 'employer') ||
+              'vacancies', COALESCE((SELECT jsonb_agg((v.payload - 'employer') ||
                   jsonb_build_object('excluded',COALESCE(r.excluded,false)) ORDER BY v.external_id)
                 FROM vacancy.vacancies v LEFT JOIN vacancy.review_state r ON r.external_id=v.external_id
                 WHERE v.snapshot_id=s.id AND v.payload IS NOT NULL), '[]'::jsonb))::text
@@ -102,15 +102,33 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
         return documents.Select(json =>
         {
             var stored = JsonSerializer.Deserialize<StoredSnapshot>(json, Json)!;
-            // Legacy events remain immutable. Derive only their previously unknown
-            // level from the stored title; explicitly assigned levels are preserved.
+            // Stored events stay immutable. Project the current policy from retained source fields;
+            // descriptions are used internally and never included in the HTTP contract below.
             foreach (var message in stored.Vacancies)
-                if (message.LevelClassifierVersion is null && message.Level == "unspecified")
+            {
+                if (message.LevelClassifierVersion is not null || message.Level == "unspecified")
                 {
-                    var level = TitleLevelClassifier.Classify(message.Title);
+                    var level = TitleLevelClassifier.Classify(message.Title, message.Description);
                     message.Level = level.Level;
-                    message.LevelClassifierVersion = TitleLevelClassifier.Version;
+                    message.Levels = level.Levels;
+                    message.LevelSource = level.Source;
+                    message.LevelClassificationIssue = level.Issue;
                 }
+                else
+                {
+                    // Preserve levels explicitly assigned before the automatic classifier existed.
+                    message.Levels = [message.Level];
+                    message.LevelSource = "stored";
+                }
+                message.LevelClassifierVersion = TitleLevelClassifier.Version;
+                var relevance = DirectionClassifier.Classify(direction, message.Title, message.Directions, message.KeySkills);
+                message.DirectionRelevant = relevance.Relevant;
+                message.DirectionClassifierVersion = DirectionClassifier.Version;
+                message.DirectionClassificationIssue = relevance.Issue;
+            }
+            var versions = stored.Vacancies.Select(message => message.ClassifierVersion).Distinct().ToArray();
+            var autoPolicy = versions.Contains("hh-key-skills-auto-v2") &&
+                versions.All(version => version is "hh-key-skills-v1" or "hh-key-skills-auto-v2");
             return new SnapshotDocument(1, stored.SnapshotId, stored.CollectedAt, stored.Vacancies.Select(message =>
             new SnapshotVacancy(message.VacancyId, direction, message.Title, message.Level,
                 string.IsNullOrWhiteSpace(message.Region) ? "Не указан" : message.Region, message.Remote,
@@ -118,13 +136,13 @@ public sealed class VacancyIngestionRepository(NpgsqlDataSource database) : IVac
                 message.Mentioned.Concat(message.StructureRecognized ? [] : message.KeySkills)
                     .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray(),
                 SafeUrl(message.Url), message.StructureRecognized, message.Excluded,
-                long.TryParse(message.Area, out var areaId) && areaId > 0 ? areaId.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)).ToArray(),
-                stored.Vacancies.Select(message => message.ClassifierVersion).Distinct().Count() == 1
-                    ? stored.Vacancies[0].ClassifierVersion : null,
-                stored.Vacancies.Select(message => message.CatalogVersion).Distinct().Count() == 1
-                    ? stored.Vacancies[0].CatalogVersion : null,
-                stored.Vacancies.Select(message => message.LevelClassifierVersion).Distinct().Count() == 1
-                    ? stored.Vacancies[0].LevelClassifierVersion : null);
+                long.TryParse(message.Area, out var areaId) && areaId > 0 ? areaId.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
+                message.Levels, message.LevelSource, message.DirectionRelevant ?? false)).ToArray(),
+                autoPolicy ? "hh-key-skills-auto-v2" : versions.Length == 1 ? versions[0] : null,
+                autoPolicy ? stored.Vacancies.Max(message => message.CatalogVersion) :
+                    stored.Vacancies.Select(message => message.CatalogVersion).Distinct().Count() == 1
+                        ? stored.Vacancies[0].CatalogVersion : null,
+                TitleLevelClassifier.Version, DirectionClassifier.Version);
         }).ToArray();
     }
 

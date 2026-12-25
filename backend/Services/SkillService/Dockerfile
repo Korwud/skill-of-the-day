@@ -4,6 +4,7 @@ COPY global.json .
 COPY backend/Directory.Packages.props backend/
 COPY backend/Services/SkillService backend/Services/SkillService
 COPY backend/Shared/Core backend/Shared/Core
+COPY backend/Shared/VacancyLevels backend/Shared/VacancyLevels
 RUN dotnet publish backend/Services/SkillService/SkillService.Api/SkillService.Api.csproj -c Release -o /out /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

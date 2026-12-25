@@ -1,14 +1,26 @@
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "../auth";
 import { directions } from "../data";
+import { useCatalog } from "./CatalogProvider";
 
 const labels = { queued: "В очереди", collecting: "Загрузка из HH", processing: "Обработка и сохранение", succeeded: "Сбор завершён", failed: "Ошибка сбора", interrupted: "Сбор прерван" };
 const date = value => value ? new Date(value).toLocaleString("ru-RU") : "Пока нет";
 const call = (path, options = {}) => request('/admin/' + path, undefined, { ...options, service: 'collection', authenticated: true });
 export default function CollectionStatus() {
+  const { reload: reloadCatalog } = useCatalog();
+  const observedSuccess = useRef(undefined);
   const [data, setData] = useState(null), [error, setError] = useState(''), [actionError, setActionError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
   const mounted = useRef(true), refreshing = useRef(false);
   const sequence = useRef(0);
+  useEffect(() => {
+    if (!data) return;
+    const previous = observedSuccess.current;
+    observedSuccess.current = data.lastSuccessfulAt;
+    if (previous !== undefined && data.lastSuccessfulAt && previous !== data.lastSuccessfulAt)
+      reloadCatalog().catch(() => {
+        if (mounted.current) setNotice('Сбор завершён. Не удалось обновить справочник на странице — перезагрузите её.');
+      });
+  }, [data?.lastSuccessfulAt]);
   async function load(signal) {
     if (refreshing.current) return;
     refreshing.current = true;

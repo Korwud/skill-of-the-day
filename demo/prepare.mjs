@@ -66,7 +66,7 @@ for (const skill of catalog.skills) for (const term of [skill.name,...skill.syno
 const snapshotResponse = await fetch('http://127.0.0.1:8082/vacancies/snapshots/latest?direction=' + direction);
 if (!snapshotResponse.ok) throw Error('The demo needs a completed real vacancy slice; run the collector first.');
 const snapshot = await snapshotResponse.json();
-const jobs = snapshot.vacancies.filter(job => job.structureRecognized && !job.excluded && job.region === regions[0])
+const jobs = snapshot.vacancies.filter(job => job.structureRecognized && job.directionRelevant !== false && !job.excluded && job.region === regions[0])
   .map(job => ({ ...job, required: [...new Set(job.required.map(term => codes.get(term) || names.get(normalize(term))))] }))
   .filter(job => job.required.length > 0 && job.required.every(Boolean));
 const covered = skills => jobs.filter(job => job.required.every(skill => skills.includes(skill))).length;

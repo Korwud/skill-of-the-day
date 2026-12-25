@@ -18,16 +18,19 @@ test('Real grade filters select the same vacancies in public statistics and the 
     const snapshotResponse = await fetch((process.env.VACANCY_TEST_ORIGIN || 'http://127.0.0.1:8082') + '/vacancies/snapshots/latest?direction=qa');
     expect(snapshotResponse.status).toBe(200);
     const snapshot = await snapshotResponse.json();
-    expect(snapshot.levelClassifierVersion).toBe('hh-title-level-v1');
+    expect(snapshot.levelClassifierVersion).toBe('hh-explicit-level-v2');
     const jobs = new Map(snapshot.vacancies.map(job => [job.id, job]));
-    expect(allPlan.jobs.some(job => jobs.get(job.id).level === 'unspecified')).toBe(true);
+    expect(snapshot.directionClassifierVersion).toBe('hh-direction-v1');
+    expect(allPlan.jobs.every(job => jobs.get(job.id).directionRelevant)).toBe(true);
+    expect(allPlan.jobs.some(job => !jobs.get(job.id).levels.length)).toBe(true);
+    expect(snapshot.vacancies.some(job => !job.directionRelevant)).toBe(true);
     await page.goto('/#/plan');
     await page.getByLabel('Электронная почта', { exact: true }).fill(email);
     await page.getByLabel('Пароль', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     await expect(page.getByLabel('Уровень', { exact: true })).toHaveValue('all');
-    for (const level of ['intern', 'junior', 'middle', 'senior', 'all']) {
-      const expectedIds = allPlan.jobs.filter(job => level === 'all' || jobs.get(job.id).level === level).map(job => job.id).sort();
+    for (const level of ['intern', 'junior', 'middle', 'senior', 'unspecified', 'all']) {
+      const expectedIds = allPlan.jobs.filter(job => level === 'all' || (jobs.get(job.id).levels?.length ? jobs.get(job.id).levels.includes(level) : level === 'unspecified')).map(job => job.id).sort();
       const saved = page.waitForResponse(response => response.url().endsWith('/api/profile/me') && response.request().method() === 'PUT');
       const calculated = page.waitForResponse(response => response.url().includes('/api/recommendations/plan?') &&
         Number(new URL(response.url()).searchParams.get('profileVersion')) === profile.version + 1);

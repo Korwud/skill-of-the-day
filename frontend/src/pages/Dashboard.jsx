@@ -89,7 +89,7 @@ export default function Dashboard({ profile, update, result, processing, blocked
           Интервал обновления срезов — {result.updateIntervalDays} дней.
         </p>
       </section>
-      {result.excludedVacancies > 0 && <p className="notice">Исключено из расчёта: {vacancyText(result.excludedVacancies)} — список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена.</p>}
+      {result.excludedVacancies > 0 && <p className="notice">Исключено из расчёта: {vacancyText(result.excludedVacancies)} — вакансия не соответствует направлению, список ключевых навыков пуст или содержит неизвестные навыки либо вакансия исключена вручную.</p>}
       {!noSkills && (
         <div className="metrics">
           <section className="metric metric-primary">

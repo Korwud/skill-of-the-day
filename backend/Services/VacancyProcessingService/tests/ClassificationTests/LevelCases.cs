@@ -29,7 +29,29 @@ internal static class LevelCases
         })
             check(TitleLevelClassifier.Classify(title).Level == expected, $"Title grade {title?[..Math.Min(title.Length, 60)] ?? "<null>"} -> {expected}");
 
-        check(TitleLevelClassifier.Classify("Middle/Senior").Issue == "ambiguous-title-grade", "Conflicting explicit grades record an ambiguity");
+        check(TitleLevelClassifier.Classify("Middle/Senior").Levels.SequenceEqual(new[] { "middle", "senior" }), "Middle/Senior belongs to both explicitly advertised grades");
+        check(TitleLevelClassifier.Classify("Junior—Senior").Levels.SequenceEqual(new[] { "junior", "middle", "senior" }), "A written grade range includes intermediate grades");
+        check(TitleLevelClassifier.Classify("Junior / Senior QA-engineer").Levels.SequenceEqual(new[] { "junior", "senior" }), "A hyphen in a job name cannot expand slash-separated grades");
+        foreach (var (description, expected) in new (string, string[])[]
+        {
+            ("<p><b>Грейд:</b> Middle / Senior</p>", ["middle", "senior"]),
+            ("Уровень позиции — Junior", ["junior"]),
+            ("Level: Senior", ["senior"]),
+            ("Уровень: Junior–Senior", ["junior", "middle", "senior"]),
+            ("Работа с Senior разработчиками. Рост до Middle", []),
+            ("Требуется Senior c опытом 10 лет", []),
+            ("Грейд: не Junior", []),
+            ("Грейд: Junior, в команде Senior", []),
+            ("Грейд: Junior\nУровень: Senior", []),
+            ("<script>Level: Senior</script>", []),
+            ("Грейд: Senior" + new string('x', 256001), [])
+        })
+        {
+            var actual = TitleLevelClassifier.Classify("Тестировщик", description);
+            check(actual.Levels.SequenceEqual(expected), "Only explicit, non-conflicting grade fields in descriptions are evidence");
+            check(actual.Source == (expected.Length > 0 ? "description" : "unknown"), "Grade source is explicit without exposing employer text");
+        }
+        check(TitleLevelClassifier.Classify("Junior аналитик", "Грейд: Senior").Levels.SequenceEqual(new[] { "junior" }), "Vacancy title takes precedence over description fields");
         var processor = new VacancyProcessor();
         foreach (var experience in new[] { "noExperience", "between1And3", "between3And6", "moreThan6" })
         {

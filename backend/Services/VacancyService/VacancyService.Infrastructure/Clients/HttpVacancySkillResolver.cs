@@ -8,7 +8,7 @@ namespace VacancyService.Infrastructure.Clients;
 
 public sealed class HttpVacancySkillResolver(HttpClient client) : IVacancySkillResolver
 {
-    public async Task<ResolvedVacancySkill[]> ResolveAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation)
+    public async Task<ResolvedVacancySkills> ResolveAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation)
     {
         try
         {
@@ -35,7 +35,16 @@ public sealed class HttpVacancySkillResolver(HttpClient client) : IVacancySkillR
                 if (categories.Any(pair => !result.Skills.Any(skill => skill.Code == pair.Key && skill.Category == pair.Value)))
                     throw new SkillsNotReadyException("SkillService вернул неполный набор ID навыков.");
             }
-            return result.Skills;
+            if (result.Classification is { } classification &&
+                (message.Source != "hh.ru" || message.ClassifierVersion is not ("hh-key-skills-v1" or "hh-key-skills-auto-v2") ||
+                 message.DirectionRelevant != true || classification.ClassifierVersion != "hh-key-skills-auto-v2" ||
+                 classification.CatalogVersion < 0 || !Terms(classification.Required) || !Terms(classification.UnrecognizedTerms) ||
+                 classification.Issues is not { Length: <= 8 } || classification.Issues.Any(issue => issue is not ("no-key-skills" or "unresolved-key-skills")) ||
+                 classification.Required.Distinct().Count() != classification.Required.Length ||
+                 classification.StructureRecognized != (classification.Required.Length > 0 && classification.UnrecognizedTerms.Length == 0 && classification.Issues.Length == 0) ||
+                 !classification.Required.Order(StringComparer.Ordinal).SequenceEqual(result.Skills.Where(skill => skill.Category == "required").Select(skill => skill.Code).Order(StringComparer.Ordinal))))
+                throw new SkillsNotReadyException("Некорректный результат автоматического сопоставления навыков.");
+            return new(result.Skills, result.Classification);
         }
         catch (Exception error) when (error is HttpRequestException or JsonException ||
                                       error is OperationCanceledException && !cancellation.IsCancellationRequested)
@@ -44,5 +53,8 @@ public sealed class HttpVacancySkillResolver(HttpClient client) : IVacancySkillR
         }
     }
 
-    private sealed record Resolution(Guid Snapshot, string Direction, string VacancyId, ResolvedVacancySkill[] Skills);
+    private static bool Terms(string[]? values) => values is { Length: <= 64 } &&
+        values.All(value => !string.IsNullOrWhiteSpace(value) && value.Length <= 255);
+    private sealed record Resolution(Guid Snapshot, string Direction, string VacancyId, ResolvedVacancySkill[] Skills,
+        ResolvedKeySkills? Classification = null);
 }

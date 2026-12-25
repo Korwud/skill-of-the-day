@@ -110,10 +110,10 @@ await using (var sql = await db.OpenConnectionAsync())
 
 // Old payloads acquire a derived title grade on read without changing their stored events.
 date = date.AddDays(1); var legacyGradeId = Guid.NewGuid();
-var legacyJunior = Job(legacyGradeId, "legacy-junior"); legacyJunior.Title = "Junior QA Engineer";
-var legacyAmbiguous = Job(legacyGradeId, "legacy-ambiguous"); legacyAmbiguous.Title = "Middle/Senior аналитик";
+var legacyJunior = Job(legacyGradeId, "legacy-junior"); legacyJunior.Title = "Junior системный аналитик";
+var legacyAmbiguous = Job(legacyGradeId, "legacy-ambiguous"); legacyAmbiguous.Title = "Middle/Senior системный аналитик";
 var legacyExperience = Job(legacyGradeId, "legacy-experience"); legacyExperience.Experience = "Более 6 лет";
-var legacyPinned = Job(legacyGradeId, "legacy-pinned"); legacyPinned.Title = "Junior аналитик"; legacyPinned.Level = "senior";
+var legacyPinned = Job(legacyGradeId, "legacy-pinned"); legacyPinned.Title = "Junior системный аналитик"; legacyPinned.Level = "senior";
 foreach (var entry in new[] { legacyJunior, legacyAmbiguous, legacyExperience, legacyPinned })
 { entry.StructureRecognized = true; entry.Required = ["SQL"]; await manager.ProcessVacancy(entry, token); }
 await manager.ProcessVacancy(Done(legacyGradeId, 4), token);
@@ -131,6 +131,45 @@ Check(PlanCalculator.Calculate(gradeProfile, gradeCatalog, legacyContract, "vaca
 await using (var sql = await db.OpenConnectionAsync())
     Check(await sql.ExecuteScalarAsync<string>("SELECT payload->>'level' FROM vacancy.vacancies WHERE external_id='legacy-junior'") == "unspecified",
         "derived grades do not rewrite stored Kafka payloads");
+
+Check(PlanCalculator.Calculate(gradeProfile with { Level = "middle" }, gradeCatalog, legacyContract, "vacancy-service", null).Total == 1 &&
+    PlanCalculator.Calculate(gradeProfile with { Level = "senior" }, gradeCatalog, legacyContract, "vacancy-service", null).Total == 2 &&
+    PlanCalculator.Calculate(gradeProfile with { Level = "unspecified" }, gradeCatalog, legacyContract, "vacancy-service", null).Total == 1,
+    "explicit grade alternatives match both filters; only genuinely unknown grades match unspecified");
+date = date.AddDays(1); var projectionId = Guid.NewGuid();
+var fromDescription = Job(projectionId, "description-grade"); fromDescription.Description = "<p>Грейд: Middle</p>";
+fromDescription.Required = ["SQL"]; fromDescription.StructureRecognized = true;
+var oldPolicy = Job(projectionId, "old-policy"); oldPolicy.Title = "Middle/Senior системный аналитик";
+oldPolicy.LevelClassifierVersion = "hh-title-level-v1"; oldPolicy.Required = ["SQL"]; oldPolicy.StructureRecognized = true;
+await manager.ProcessVacancy(fromDescription, token); await manager.ProcessVacancy(oldPolicy, token);
+await manager.ProcessVacancy(Done(projectionId, 2), token);
+var projected = (await repository.LatestAsync("analyst", token))!;
+Check(projected.Vacancies.Single(job => job.Id == "description-grade") is { Level: "middle", LevelSource: "description" } &&
+    projected.Vacancies.Single(job => job.Id == "old-policy").Levels!.SequenceEqual(new[] { "middle", "senior" }),
+    "retained descriptions and old automatic policy acquire the new grade projection immediately");
+var publicProjection = JsonSerializer.SerializeToElement(projected, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+Check(publicProjection.GetProperty("vacancies").EnumerateArray().All(job => !job.TryGetProperty("description", out _) && !job.TryGetProperty("employer", out _)),
+    "using description grade fields does not expose employer text in the HTTP response");
+await using (var sql = await db.OpenConnectionAsync())
+    Check(await sql.ExecuteScalarAsync<string>("SELECT payload->>'levelClassifierVersion' FROM vacancy.vacancies WHERE external_id='old-policy'") == "hh-title-level-v1",
+        "projecting a newer policy never rewrites persisted events");
+
+// Keep all source records for completion accounting, but exclude industrial roles from recommendations.
+var relevanceId = Guid.NewGuid();
+var qaGood = Job(relevanceId, "software", "qa"); qaGood.Title = "Тестировщик"; qaGood.Directions = ["124"];
+var qaBad = Job(relevanceId, "industrial", "qa"); qaBad.Title = "Тестировщик / контролер ОТК"; qaBad.Directions = ["149"];
+foreach (var entry in new[] { qaGood, qaBad })
+{ entry.Required = ["SQL"]; entry.StructureRecognized = true; await manager.ProcessVacancy(entry, token); }
+await manager.ProcessVacancy(Done(relevanceId, 2, "qa"), token);
+var relevanceDocument = (await repository.LatestAsync("qa", token))!;
+Check(relevanceDocument.Vacancies.Length == 2 && relevanceDocument.DirectionClassifierVersion == "hh-direction-v1" &&
+    !relevanceDocument.Vacancies.Single(job => job.Id == "industrial").DirectionRelevant,
+    "role rejection preserves snapshot completion counts and marks non-IT jobs explicitly");
+var relevanceContract = JsonSerializer.Deserialize<RecommendationService.Domain.VacancySnapshot>(
+    JsonSerializer.Serialize(relevanceDocument, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+var relevancePlan = PlanCalculator.Calculate(gradeProfile with { Direction = "qa", Level = "all", Regions = [] }, gradeCatalog, relevanceContract, "vacancy-service", null);
+Check(relevancePlan.Total == 1 && relevancePlan.ExcludedVacancies == 1 && relevancePlan.Jobs.Single().Id == "software",
+    "industrial vacancies with recognized SQL cannot enter coverage, roadmap or evidence");
 
 // Persist a mixed fixture for API tests, including the classifier's excluded state.
 date = date.AddDays(1); var apiId = Guid.NewGuid();
@@ -283,7 +322,7 @@ sealed class FixedCatalogSource : VacancyProcessingService.Application.Interface
 
 sealed class TestSkillResolver : IVacancySkillResolver
 {
-    public Task<ResolvedVacancySkill[]> ResolveAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation)
+    public Task<ResolvedVacancySkills> ResolveAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation)
     {
         var result = new Dictionary<long, ResolvedVacancySkill>();
         foreach (var (terms, category) in new[]
@@ -296,12 +335,12 @@ sealed class TestSkillResolver : IVacancySkillResolver
             var code = term.ToLowerInvariant(); var id = code == "sql" ? 11 : 22;
             result.TryAdd(id, new(id, code, category));
         }
-        return Task.FromResult(result.Values.ToArray());
+        return Task.FromResult(new ResolvedVacancySkills(result.Values.ToArray()));
     }
 }
 
 sealed class PendingSkillResolver : IVacancySkillResolver
 {
-    public Task<ResolvedVacancySkill[]> ResolveAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation) =>
+    public Task<ResolvedVacancySkills> ResolveAsync(VacancyProcessedMessage message, string direction, CancellationToken cancellation) =>
         throw new SkillsNotReadyException("pending");
 }

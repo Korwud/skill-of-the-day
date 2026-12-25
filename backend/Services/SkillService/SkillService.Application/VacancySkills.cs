@@ -10,6 +10,11 @@ public sealed class VacancySkillsMessage
     public Guid Snapshot { get; set; }
     public string Direction { get; set; } = "";
     public string VacancyId { get; set; } = "";
+    public string Source { get; set; } = "";
+    public string? ClassifierVersion { get; set; }
+    public bool? DirectionRelevant { get; set; }
+    public string Title { get; set; } = "";
+    public string[] Directions { get; set; } = [];
     public string[] Required { get; set; } = [];
     public string[] Desired { get; set; } = [];
     public string[] Mentioned { get; set; } = [];
@@ -41,7 +46,10 @@ public sealed record VacancySkillKey(Guid Snapshot, string Direction, string Vac
 }
 
 public sealed record ResolvedSkill(long Id, string Code, string Category);
-public sealed record VacancySkillResolution(Guid Snapshot, string Direction, string VacancyId, ResolvedSkill[] Skills);
+public sealed record KeySkillClassification(long CatalogVersion, bool StructureRecognized, string[] Required,
+    string[] Issues, string[] UnrecognizedTerms, string ClassifierVersion = "hh-key-skills-auto-v2");
+public sealed record VacancySkillResolution(Guid Snapshot, string Direction, string VacancyId, ResolvedSkill[] Skills,
+    KeySkillClassification? Classification = null);
 
 public interface IVacancySkillsRepository
 {

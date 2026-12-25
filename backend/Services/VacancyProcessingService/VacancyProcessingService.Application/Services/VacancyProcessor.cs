@@ -73,7 +73,9 @@ public class VacancyProcessor : IVacancyProcessor
             cleaningIssues = ["html-cleaning-timeout"];
         }
 
-        var level = TitleLevelClassifier.Classify(vacancy.Name);
+        var level = TitleLevelClassifier.Classify(vacancy.Name, cleaningIssues.Length == 0 ? description : null);
+        var relevance = DirectionClassifier.Classify(message.Direction, vacancy.Name,
+            details.Directions?.Select(role => role.Id), details.KeySkills?.Select(skill => skill.Name ?? ""));
         return new VacancyProcessedMessage
         {
             Snapshot = message.Snapshot,
@@ -91,6 +93,11 @@ public class VacancyProcessor : IVacancyProcessor
             Level = level.Level,
             LevelClassifierVersion = TitleLevelClassifier.Version,
             LevelClassificationIssue = level.Issue,
+            Levels = level.Levels,
+            LevelSource = level.Source,
+            DirectionRelevant = relevance.Relevant,
+            DirectionClassifierVersion = DirectionClassifier.Version,
+            DirectionClassificationIssue = relevance.Issue,
             Description = description,
             ClassificationIssues = cleaningIssues,
 

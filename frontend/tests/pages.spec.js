@@ -1315,3 +1315,18 @@ test('An older status response cannot unlock the start button after a run was ac
   await expect(panel.getByRole('button', { name: 'Запустить сбор вакансий', exact: true })).toBeDisabled();
   await expect(panel).toContainText('В очереди');
 });
+
+
+test('Completing a collection refreshes the catalogue shown in the admin page', async ({ page }) => {
+  await page.goto('/#/admin');
+  const panel = page.getByRole('region', { name: 'Обновление вакансий', exact: true });
+  await expect(page.locator('.catalog-import')).toContainText('Версия: 1.');
+  const updated = { ...catalogFixture, version: 2, skills: [...catalogFixture.skills,
+    { code: 'hh-browser-auto', name: 'Auto-imported tool', synonyms: [], directions: ['qa'], basicFor: [] }] };
+  await page.route('**/api/skills/catalog', route => route.fulfill({ json: updated }));
+  const collection = serverCollections.get(page);
+  collection.lastSuccessfulAt = '2026-12-25T10:01:00Z';
+  await panel.getByRole('button', { name: 'Обновить статус сбора', exact: true }).click();
+  await expect(page.locator('.catalog-import')).toContainText('Версия: 2.');
+  await expect(page.locator('.catalog-import')).toContainText('В справочнике: ' + updated.skills.length);
+});

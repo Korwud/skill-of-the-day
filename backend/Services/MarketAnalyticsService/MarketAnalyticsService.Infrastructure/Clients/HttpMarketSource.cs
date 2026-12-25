@@ -9,6 +9,8 @@ public sealed class HttpMarketSource(IHttpClientFactory clients) : IMarketSource
 {
     private static readonly string[] Directions = ["analyst", "csharp", "qa"];
     private static readonly string[] Levels = ["unspecified", "intern", "junior", "middle", "senior"];
+    private static bool ValidLevels(string[]? values) => values is null || values.Length <= 4 &&
+        values.All(value => value is "intern" or "junior" or "middle" or "senior") && values.Distinct().Count() == values.Length;
     private static bool Term(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 255;
     private static bool Terms(string[]? values) => values is { Length: <= 64 } && values.All(Term);
     public Task<MarketSnapshot[]> HistoryAsync(string direction, CancellationToken cancellation) => Read<MarketSnapshot[]>("market-vacancies",
@@ -16,7 +18,7 @@ public sealed class HttpMarketSource(IHttpClientFactory clients) : IMarketSource
         snapshots.Select(snapshot => snapshot?.SnapshotId).Distinct().Count() == snapshots.Length &&
         snapshots.All(snapshot => snapshot is { SchemaVersion: 1, Vacancies.Length: <= 10000 } && Term(snapshot.SnapshotId) &&
             snapshot.CollectedAt > DateTimeOffset.UnixEpoch && snapshot.Vacancies.All(job => job is not null && Term(job.Id) &&
-                job.Direction == direction && Levels.Contains(job.Level) && Term(job.Region) && Terms(job.Required) && Terms(job.Desired) && Terms(job.Mentioned)) &&
+                job.Direction == direction && Levels.Contains(job.Level) && ValidLevels(job.Levels) && Term(job.Region) && Terms(job.Required) && Terms(job.Desired) && Terms(job.Mentioned)) &&
             snapshot.Vacancies.Select(job => job.Id).Distinct().Count() == snapshot.Vacancies.Length), cancellation);
     public Task<MarketCatalog> CatalogAsync(CancellationToken cancellation) => Read<MarketCatalog>("market-skills", "skills/catalog",
         catalog => catalog is { SchemaVersion: 1, Version: >= 0, Skills.Length: <= 10000 } && catalog.Skills.All(skill => skill is not null &&
