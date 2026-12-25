@@ -138,6 +138,72 @@ Check(reopened.Status == "pending" && reopened.Revision == 2 && reopened.SkillCo
     await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM skill.unrecognized_reviews WHERE term_id=@Id", new { reopened.Id }) == 1,
     "removing an alias reopens future unknown occurrences without losing review history");
 
+// Structured tags from verified HH vacancies populate the catalogue in the same Kafka transaction.
+VacancySkillsMessage Automatic(string tag) => new()
+{
+    Snapshot = Guid.NewGuid(), Direction = "qa", VacancyId = "automatic-" + Guid.NewGuid(),
+    Source = "hh.ru", ClassifierVersion = "hh-key-skills-v1", DirectionRelevant = true,
+    Title = "QA Engineer", Directions = ["124"], Required = ["sql"], KeySkills = ["SQL", tag]
+};
+var autoCount = (await catalog.GetAsync(cancellation)).Skills.Length;
+var auto = Automatic("OpenTelemetry AutoFixture");
+auto.KeySkills = ["SQL", "OpenTelemetry AutoFixture", "ｏｐｅｎｔｅｌｅｍｅｔｒｙ   ａｕｔｏｆｉｘｔｕｒｅ"];
+auto.UnrecognizedTerms = ["NEVER IMPORT DESCRIPTION WORDS"];
+await repository.IngestAsync(auto, cancellation);
+var autoCatalog = await catalog.GetAsync(cancellation);
+var autoSkill = autoCatalog.Skills.Single(skill => skill.Name == "OpenTelemetry AutoFixture");
+var automatic = (await repository.ResolveAsync(auto.Key, cancellation))!;
+Check(autoCatalog.Skills.Length == autoCount + 1 && autoSkill.Code.StartsWith("hh-") && autoSkill.Directions.SequenceEqual(["qa"]) && autoSkill.BasicFor.Length == 0,
+    "verified structured HH tags create one specialized skill with stable code and observed direction");
+Check(automatic.Classification is { StructureRecognized: true, ClassifierVersion: "hh-key-skills-auto-v2" } &&
+    automatic.Classification.CatalogVersion == autoCatalog.Version && automatic.Skills.All(skill => skill.Category == "required") &&
+    automatic.Skills.Single(skill => skill.Code == autoSkill.Code).Id > 0 && automatic.Classification.Required.Length == 2,
+    "the same event receives real IDs and complete classification without a second collection");
+Check(!autoCatalog.Skills.Any(skill => skill.Name.Contains("NEVER IMPORT")) &&
+    await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM skill.automatic_skill_sources WHERE snapshot=@Snapshot", auto) == 1,
+    "description terms are never auto-imported and each new skill has source provenance");
+await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => new VacancySkillsRepository(database).IngestAsync(auto, cancellation)));
+Check((await catalog.GetAsync(cancellation)).Version == autoCatalog.Version &&
+    (await repository.ResolveAsync(auto.Key, cancellation))!.Classification!.Required.SequenceEqual(automatic.Classification!.Required),
+    "parallel replay neither duplicates auto skills nor bumps the catalogue version");
+var again = Automatic("OPENTELEMETRY AUTOFIXTURE");
+await repository.IngestAsync(again, cancellation);
+Check((await repository.ResolveAsync(again.Key, cancellation))!.Skills.Single(skill => skill.Code == autoSkill.Code).Id == automatic.Skills.Single(skill => skill.Code == autoSkill.Code).Id &&
+    (await catalog.GetAsync(cancellation)).Version == autoCatalog.Version,
+    "subsequent collections reuse normalized names and existing IDs");
+var rejectedAuto = Automatic("Rejected review fixture");
+await repository.IngestAsync(rejectedAuto, cancellation);
+Check((await repository.ResolveAsync(rejectedAuto.Key, cancellation))!.Classification is { StructureRecognized: false } &&
+    !(await catalog.GetAsync(cancellation)).Skills.Any(skill => skill.Name == "Rejected review fixture"),
+    "an administrator rejection blocks automatic creation and keeps the vacancy excluded");
+var industrial = Automatic("Never create industrial fixture"); industrial.Title = "Контролер ОТК"; industrial.Directions = ["149"];
+await repository.IngestAsync(industrial, cancellation);
+Check((await repository.ResolveAsync(industrial.Key, cancellation))!.Classification is null &&
+    !(await catalog.GetAsync(cancellation)).Skills.Any(skill => skill.Name == "Never create industrial fixture"),
+    "professional relevance is independently verified instead of trusting an incoming true flag");
+var notHh = Automatic("Never create other source fixture"); notHh.Source = "other";
+await repository.IngestAsync(notHh, cancellation);
+Check((await repository.ResolveAsync(notHh.Key, cancellation))!.Classification is null,
+    "other sources and old unstructured events retain explicit review behavior");
+var emptyAuto = Automatic("unused"); emptyAuto.KeySkills = []; emptyAuto.Required = [];
+await repository.IngestAsync(emptyAuto, cancellation);
+Check((await repository.ResolveAsync(emptyAuto.Key, cancellation))!.Classification is { StructureRecognized: false, Issues: ["no-key-skills"] },
+    "an empty HH skill list never becomes an eligible zero-requirement vacancy");
+
+var beforeRollback = await catalog.GetAsync(cancellation);
+var rollbackAuto = Automatic("Atomic rollback fixture"); rollbackAuto.VacancyId = "reject-automatic-transaction";
+await sql.ExecuteAsync("ALTER TABLE skill.vacancy_ingestions ADD CONSTRAINT test_auto_rollback CHECK(vacancy_id <> 'reject-automatic-transaction')");
+try
+{
+    await Reject<PostgresException>(() => repository.IngestAsync(rollbackAuto, cancellation), "a downstream storage error aborts automatic import");
+    var rolledBack = await catalog.GetAsync(cancellation);
+    Check(rolledBack.Version == beforeRollback.Version && rolledBack.Skills.Length == beforeRollback.Skills.Length &&
+        await repository.ResolveAsync(rollbackAuto.Key, cancellation) is null &&
+        await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM skill.automatic_skill_sources WHERE snapshot=@Snapshot", rollbackAuto) == 0,
+        "automatic skills, catalogue version, provenance and ID resolution roll back together");
+}
+finally { await sql.ExecuteAsync("ALTER TABLE skill.vacancy_ingestions DROP CONSTRAINT test_auto_rollback"); }
+
 // HTTP failure and response validation must not turn missing IDs into a successful empty batch.
 var vacancy = new VacancyService.Application.Dto.VacancyProcessedMessage
 { Snapshot = Guid.NewGuid(), VacancyId = "http", Required = ["sql"], ClassifierVersion = "rules-v1" };
@@ -153,7 +219,7 @@ await Reject<SkillsNotReadyException>(() => resolver.ResolveAsync(vacancy, "qa",
 handler.Body = System.Text.Json.JsonSerializer.Serialize(new { vacancy.Snapshot, Direction = "qa", vacancy.VacancyId, Skills = Array.Empty<object>() });
 await Reject<SkillsNotReadyException>(() => resolver.ResolveAsync(vacancy, "qa", cancellation), "incomplete IDs cannot satisfy a classified vacancy");
 handler.Body = System.Text.Json.JsonSerializer.Serialize(new { vacancy.Snapshot, Direction = "qa", vacancy.VacancyId, Skills = new[] { new { Id = 11, Code = "sql", Category = "required" } } });
-Check((await resolver.ResolveAsync(vacancy, "qa", cancellation)).Single().Id == 11, "valid HTTP resolution preserves IDs and category");
+Check((await resolver.ResolveAsync(vacancy, "qa", cancellation)).Skills.Single().Id == 11, "valid HTTP resolution preserves IDs and category");
 handler.Body = "{";
 await Reject<SkillsNotReadyException>(() => resolver.ResolveAsync(vacancy, "qa", cancellation), "invalid JSON is a dependency failure");
 using var cancel = new CancellationTokenSource(); cancel.Cancel();

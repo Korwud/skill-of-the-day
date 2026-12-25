@@ -32,14 +32,14 @@ public static partial class PlanCalculator
         foreach (var job in snapshot.Vacancies)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (job.Direction != profile.Direction || (profile.Level != "all" && job.Level != profile.Level) ||
+            if (job.Direction != profile.Direction || !job.MatchesLevel(profile.Level) ||
                 !geography.Includes(job.Region, job.AreaId, job.Remote)) continue;
-            if (!job.StructureRecognized || job.Excluded || job.Required.Any(skill => Canonical(skill) is null)) { excluded++; continue; }
+            if (!job.DirectionRelevant || !job.StructureRecognized || job.Excluded || job.Required.Any(skill => Canonical(skill) is null)) { excluded++; continue; }
             string[] Resolve(string[] values) => values.Select(Canonical).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
             scope.Add(job with { Required = Resolve(job.Required), Desired = Resolve(job.Desired), Mentioned = Resolve(job.Mentioned) });
         }
-        if (scope.Count > 5000 || scope.SelectMany(job => job.Required).Distinct().Count() > 256)
-            throw new InvalidDataException("Vacancy slice exceeds calculation limits (5000 vacancies / 256 required skills).");
+        if (scope.Count > 5000 || scope.SelectMany(job => job.Required).Distinct().Count() > 2048)
+            throw new InvalidDataException("Vacancy slice exceeds calculation limits (5000 vacancies / 2048 required skills).");
         // Catalogue directions are curated recommendations, not an exhaustive list of
         // skills employers can request. Actual vacancies also establish relevance.
         // Use the full scope so changing a deficit layer cannot reset this state.
@@ -59,10 +59,14 @@ public static partial class PlanCalculator
             var missing = jobs.Select(job => Missing(job, context)).Where(values => values.Length > 0).ToArray();
             if (missing.Length == 0) break;
             var nearest = missing.Min(values => values.Length);
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            // All candidates have the minimum missing-set size. A whole candidate can
+            // cover only vacancies with that identical missing set; its frequency is
+            // therefore the exact marginal coverage. Avoid rescanning every vacancy
+            // once per candidate as the automatically populated catalogue grows.
             var bundles = missing.Where(values => values.Length == nearest)
-                .Where(values => seen.Add(string.Join('\0', values.Order(StringComparer.Ordinal))))
-                .Select((values, order) => { cancellation.ThrowIfCancellationRequested(); return new { Values = values, Order = order, Coverage = Covered(jobs, new HashSet<string>(context.Concat(values), StringComparer.Ordinal)) }; })
+                .Select((values, order) => { cancellation.ThrowIfCancellationRequested(); return new { Values = values, Order = order, Key = string.Join('\0', values.Order(StringComparer.Ordinal)) }; })
+                .GroupBy(item => item.Key, StringComparer.Ordinal)
+                .Select(group => new { group.First().Values, group.First().Order, Coverage = group.Count() })
                 .OrderByDescending(item => item.Coverage).ThenBy(item => item.Order).ToArray();
             var chosen = bundles[0].Values.Take(5).ToArray();
             var before = context.ToArray(); var beforeCoverage = Covered(jobs, context);

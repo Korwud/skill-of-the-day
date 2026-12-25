@@ -5,9 +5,14 @@ namespace MarketAnalyticsService.Domain;
 
 // Contracts of the HTTP sources; no references to another service's projects or database.
 public sealed record MarketVacancy(string Id, string Direction, string Level, string Region, bool Remote,
-    string[] Required, string[] Desired, string[] Mentioned, bool StructureRecognized = true, bool Excluded = false, string? AreaId = null);
+    string[] Required, string[] Desired, string[] Mentioned, bool StructureRecognized = true, bool Excluded = false, string? AreaId = null,
+    string[]? Levels = null, string? LevelSource = null, bool DirectionRelevant = true)
+{
+    public bool MatchesLevel(string selected) => selected == "all" || (Levels is null ? Level == selected :
+        selected == "unspecified" ? Levels.Length == 0 : Levels.Contains(selected));
+}
 public sealed record MarketSnapshot(int SchemaVersion, string SnapshotId, DateTimeOffset CollectedAt, MarketVacancy[] Vacancies,
-    string? ClassifierVersion = null, long? CatalogVersion = null, string? LevelClassifierVersion = null);
+    string? ClassifierVersion = null, long? CatalogVersion = null, string? LevelClassifierVersion = null, string? DirectionClassifierVersion = null);
 public sealed record MarketSkill(string Code, string Name, string[] Synonyms, string[] Directions);
 public sealed record MarketCatalog(int SchemaVersion, long Version, MarketSkill[] Skills);
 public sealed record SkillFrequency(string Skill, string Category, int Count, int? Delta);
@@ -16,7 +21,7 @@ public sealed record MarketTrend(string SnapshotId, DateTimeOffset Date, TrendVa
 public sealed record MarketStatistics(string Direction, string Source, long CatalogVersion, string SnapshotId,
     DateTimeOffset SnapshotDate, DateTimeOffset? PreviousSnapshotDate, int UpdateIntervalDays,
     int Total, int ExcludedVacancies, int UnspecifiedLevelCount, string[] Regions,
-    SkillFrequency[] Ranking, MarketTrend[] Trends, string? ClassifierVersion = null, string? LevelClassifierVersion = null);
+    SkillFrequency[] Ranking, MarketTrend[] Trends, string? ClassifierVersion = null, string? LevelClassifierVersion = null, string? DirectionClassifierVersion = null);
 
 public static partial class MarketCalculator
 {
@@ -40,8 +45,8 @@ public static partial class MarketCalculator
         geography ??= RegionScope.Legacy(region == "all" ? [] : [region]);
         bool InRegion(MarketVacancy job) => geography.Includes(job.Region, job.AreaId, job.Remote);
         MarketVacancy[] Scope(MarketSnapshot snapshot) => snapshot.Vacancies.Where(job => job.Direction == direction &&
-            (level == "all" || job.Level == level) && InRegion(job)).ToArray();
-        bool Eligible(MarketVacancy job) => job.StructureRecognized && !job.Excluded && job.Required.All(term => Canonical(term) is not null);
+            job.MatchesLevel(level) && InRegion(job)).ToArray();
+        bool Eligible(MarketVacancy job) => job.DirectionRelevant && job.StructureRecognized && !job.Excluded && job.Required.All(term => Canonical(term) is not null);
         Dictionary<(string Skill, string Category), int> Count(MarketSnapshot snapshot)
         {
             var counts = new Dictionary<(string, string), int>();
@@ -60,6 +65,7 @@ public static partial class MarketCalculator
         // Start a new trend series instead of reporting that change as demand growth.
         snapshots = snapshots.Where(snapshot => snapshot.ClassifierVersion == current.ClassifierVersion &&
             snapshot.CatalogVersion == current.CatalogVersion &&
+            snapshot.DirectionClassifierVersion == current.DirectionClassifierVersion &&
             (level == "all" || snapshot.LevelClassifierVersion == current.LevelClassifierVersion)).ToArray();
         var counts = snapshots.Select(Count).ToArray();
         var categories = new[] { "required", "desired", "mentioned" };
@@ -81,6 +87,6 @@ public static partial class MarketCalculator
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return new(direction, "vacancy-service", catalog.Version, current.SnapshotId, current.CollectedAt,
             snapshots.Length > 1 ? snapshots[1].CollectedAt : null, 5, scope.Count(Eligible), scope.Count(job => !Eligible(job)),
-            current.Vacancies.Count(job => job.Direction == direction && job.Level == "unspecified" && InRegion(job) && Eligible(job)), regions, ranking, trends, current.ClassifierVersion, current.LevelClassifierVersion);
+            current.Vacancies.Count(job => job.Direction == direction && job.MatchesLevel("unspecified") && InRegion(job) && Eligible(job)), regions, ranking, trends, current.ClassifierVersion, current.LevelClassifierVersion, current.DirectionClassifierVersion);
     }
 }

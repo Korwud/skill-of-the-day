@@ -38,6 +38,7 @@ void Case(string name, string? text, bool recognized, string[] required, string[
 }
 
 LevelCases.Verify(Check);
+DirectionCases.Verify(Check);
 
 Case("Russian sections and category precedence", "Требования:\nУверенное знание SQL и работа с Git\nБудет плюсом:\nDocker\nНаш стек:\n.NET", true,
     ["sql", "git"], ["docker"], ["dotnet"], ["SQL", "Docker"]);

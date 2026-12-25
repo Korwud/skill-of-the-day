@@ -8,6 +8,7 @@ export const levels = {
   junior: "Junior",
   middle: "Middle",
   senior: "Senior",
+  unspecified: "Уровень не указан",
 };
 export let directions = {
   analyst: {

@@ -139,6 +139,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken cancel
               AND to_regclass('skill.vacancy_ingestions') IS NOT NULL
               AND to_regclass('skill.unrecognized_occurrences') IS NOT NULL
               AND to_regclass('skill.unrecognized_reviews') IS NOT NULL
+              AND to_regclass('skill.automatic_skill_sources') IS NOT NULL
             """, conn);
         return await command.ExecuteScalarAsync(cancellation) is true
             ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503);

@@ -20,7 +20,7 @@ public sealed class DeletedProfileOwnerException : Exception { }
 public static class ProfileCatalog
 {
     public static readonly string[] Directions = ["analyst", "csharp", "qa"];
-    public static readonly string[] Levels = ["all", "intern", "junior", "middle", "senior"];
+    public static readonly string[] Levels = ["all", "intern", "junior", "middle", "senior", "unspecified"];
 
     public static Dictionary<string, string[]> Validate(SaveProfileRequest request, IEnumerable<string> skillNames)
     {

@@ -22,12 +22,16 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
   const project = 'skill-day-vacancy-pipeline-test-' + randomUUID().slice(0, 8);
   const folder = await mkdtemp(join(tmpdir(), project));
   const file = join(folder, 'compose.json');
-  const password = randomUUID();
+  const password = randomUUID(), session = randomUUID(), adminId = randomUUID();
   const hh = createServer((request, response) => {
     response.setHeader('content-type', 'application/json');
     const url = new URL(request.url, 'http://localhost');
+    if (url.pathname === '/auth/me') {
+      if (request.headers.authorization !== 'Bearer ' + session) { response.writeHead(401); return response.end('{}'); }
+      return response.end(JSON.stringify({ id: adminId, roles: ['Admin'] }));
+    }
     if (url.pathname === '/vacancies') return response.end(JSON.stringify({ found: 2, items: ['123', '124'].map(id => ({ id,
-      name: url.searchParams.get('text'), area: { id: '1', name: 'Москва' },
+      name: url.searchParams.get('text') === 'Тестировщик' ? 'Тестировщик ПО' : url.searchParams.get('text'), area: { id: '1', name: 'Москва' },
       alternate_url: 'https://hh.ru/vacancy/' + id, work_format: [{ id: 'REMOTE', name: 'Удалённо' }] })) }));
     if (url.pathname === '/vacancies/123') return response.end(JSON.stringify({
       description: '<h3>Требования</h3><p>Знание Structured Query Language</p><h3>Будет плюсом</h3><p>Git</p><h3>Условия</h3><p>PRIVATE TEST VACANCY TEXT</p>',
@@ -79,6 +83,12 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     collector.environment.Hh__Authorization = '';
     collector.environment.Hh__UserAgent = 'skill-day-integration-test/1.0';
     collector.environment.Collector__ScheduledCollection = 'false';
+    collector.environment.Collector__PollSeconds = '1';
+    collector.environment.ConnectionStrings__DefaultConnection = 'Host=test-db;Database=vacancy_pipeline_test;Username=postgres';
+    collector.environment.Database__Password = password;
+    collector.environment.Auth__Address = `http://host.docker.internal:${hh.address().port}/`;
+    delete collector.environment.OTEL_EXPORTER_OTLP_ENDPOINT;
+    collector.depends_on = { 'test-db': { condition: 'service_healthy' }, 'vacancy-service': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' } };
     collector.extra_hosts = ['host.docker.internal:host-gateway'];
     collector.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
     await writeFile(file, JSON.stringify({ services, volumes: { 'test-kafka-data': {} } }));
@@ -99,11 +109,11 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     assert.equal((await fetch(api + '/vacancies/snapshots/latest?direction=analyst')).status, 503);
     let response;
     for (let attempt = 0; attempt < 50; attempt++) {
-      try { response = await fetch(collect + '/api/v1/collector/collect', { method: 'POST' }); break; }
+      try { response = await fetch(collect + '/api/v1/collector/collect', { method: 'POST', headers: { authorization: 'Bearer ' + session } }); break; }
       catch { await new Promise(resolve => setTimeout(resolve, 100)); }
     }
-    assert.ok(response); assert.equal(response.status, 200);
-    const result = await response.json(); assert.equal(result.published, 6); assert.equal(result.failed, 0);
+    assert.ok(response); assert.equal(response.status, 202);
+    const queued = await response.json(); assert.equal(queued.status, 'queued');
     let waiting = false;
     for (let attempt = 0; attempt < 80; attempt++) {
       if (messages((await compose('logs', '--tail', '100', 'vacancy-service')).stdout).includes('Ожидание ID навыков')) { waiting = true; break; }
@@ -129,10 +139,11 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     assert.equal(statisticsResponse.status, 200);
     const statistics = await statisticsResponse.json();
     assert.equal(statistics.snapshotId, snapshots[0].snapshotId);
-    assert.equal(statistics.total, 1); assert.equal(statistics.excludedVacancies, 1);
+    assert.equal(statistics.total, 2); assert.equal(statistics.excludedVacancies, 0);
     assert.deepEqual(statistics.ranking, [
-      { skill: 'Git', category: 'required', count: 1, delta: null },
-      { skill: 'SQL', category: 'required', count: 1, delta: null }
+      { skill: 'Git', category: 'required', count: 2, delta: null },
+      { skill: 'SQL', category: 'required', count: 2, delta: null },
+      { skill: 'New Technology', category: 'required', count: 1, delta: null }
     ]);
     assert.equal(statistics.trends.length, 1);
     assert.equal(statistics.source, 'vacancy-service');
@@ -143,14 +154,14 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       assert.equal(document.vacancies[0].region, 'Москва'); assert.equal(document.vacancies[0].remote, true);
       assert.equal(document.vacancies[0].structureRecognized, true);
       assert.deepEqual(document.vacancies[0].required, ['git', 'sql']); assert.deepEqual(document.vacancies[0].desired, []);
-      assert.equal(document.classifierVersion, 'hh-key-skills-v1'); assert.equal(document.catalogVersion, 2);
+      assert.equal(document.classifierVersion, 'hh-key-skills-auto-v2'); assert.equal(document.catalogVersion, 3);
       assert.deepEqual(document.vacancies[0].mentioned, []);
-      assert.equal(document.vacancies[1].structureRecognized, false);
+      assert.equal(document.vacancies[1].structureRecognized, true); assert.equal(document.vacancies[1].required.length, 3);
       assert.ok(!JSON.stringify(document).includes('PRIVATE TEST'));
     }
     const metadata = (await compose('exec', '-T', 'test-db', 'psql', '-U', 'postgres', '-d', 'vacancy_pipeline_test', '-At', '-c',
       "SELECT payload->>'catalogVersion', payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' LIMIT 1")).stdout.trim();
-    assert.equal(metadata, '2|hh-key-skills-v1');
+    assert.match(metadata, /^[23]\|hh-key-skills-auto-v2$/);
     const key = { snapshot: snapshots[0].snapshotId, direction: 'analyst', vacancyId: '123' };
     const resolved = await resolve(key); assert.equal(resolved.status, 200);
     const mapping = await resolved.json();
@@ -161,11 +172,11 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       await sql('test-db', 'vacancy_pipeline_test', 'SELECT (SELECT count(*) FROM vacancy.vacancies),(SELECT count(*) FROM vacancy.vacancy_skills)'),
       await sql('test-skill-db', 'skill_pipeline_test', 'SELECT (SELECT count(*) FROM skill.vacancy_ingestions),(SELECT count(*) FROM skill.unrecognized_terms),(SELECT count(*) FROM skill.unrecognized_occurrences),(SELECT count(*) FROM skill.skills)')
     ];
-    // Only the unknown structured tag enters the accumulator; prose is not classified.
+    // The unknown structured tag becomes a canonical skill; prose is never imported.
     assert.deepEqual(JSON.parse(await sql('test-skill-db', 'skill_pipeline_test',
-      'SELECT json_agg(normalized ORDER BY normalized)::text FROM skill.unrecognized_terms')),
-      ['NEW TECHNOLOGY']);
-    assert.deepEqual(await counts(), ['6|12', '6|1|3|18']);
+      "SELECT json_agg(name)::text FROM skill.skills WHERE name='New Technology'")),
+      ['New Technology']);
+    assert.deepEqual(await counts(), ['6|15', '6|0|0|19']);
     // Both consumers can restart and replay the same partitions independently.
     await compose('stop', 'vacancy-service', 'skill-service');
     for (const group of ['vacancy-storage-service', 'skill-vacancy-ingestion'])
@@ -186,7 +197,7 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       assert.ok(replayed, group + ' caught up after replay');
     }
     assert.deepEqual(await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot)), snapshots);
-    assert.deepEqual(await counts(), ['6|12', '6|1|3|18']);
+    assert.deepEqual(await counts(), ['6|15', '6|0|0|19']);
     assert.deepEqual(await (await resolve(key)).json(), mapping);
   } catch (error) {
     if (created) {

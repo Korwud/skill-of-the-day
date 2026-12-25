@@ -36,6 +36,10 @@ before(async () => {
     if (mode === 'new-classifier') data[0].classifierVersion = 'hh-key-skills-v1';
     if (mode === 'new-catalog') data[0].catalogVersion = 8;
     if (mode === 'new-level-classifier') data[0].levelClassifierVersion = 'hh-title-level-v1';
+    if (mode === 'role-mismatch') data[0].vacancies[0].directionRelevant = false;
+    if (mode === 'grade-options') { data[0].vacancies[0].level = 'unspecified'; data[0].vacancies[0].levels = ['middle', 'senior']; }
+    if (mode === 'invalid-levels') data[0].vacancies[0].levels = ['executive'];
+    if (mode === 'new-direction-classifier') data[0].directionClassifierVersion = 'hh-direction-v1';
     if (mode === 'excluded-unspecified') data[0].vacancies[3].level = 'unspecified';
     response.end(JSON.stringify(direction !== 'analyst' || mode === 'absent' ? [] :
       mode === 'empty' ? [{ ...data[0], vacancies: [] }] : mode === 'single' ? data.slice(0, 1) : data));
@@ -100,6 +104,28 @@ test('The unspecified-grade notice counts only eligible vacancies in the current
     assert.equal(city.unspecifiedLevelCount, 0);
   } finally { mode = 'ok'; }
 });
+
+test('Non-IT roles do not contribute to market totals, rankings or unknown-grade counts', async () => {
+  mode = 'role-mismatch';
+  try {
+    const value = await (await get()).json();
+    assert.equal(value.total, 2); assert.equal(value.excludedVacancies, 4);
+    assert.equal(value.ranking.find(item => item.skill === 'SQL').count, 1);
+  } finally { mode = 'ok'; }
+});
+test('Explicit grade alternatives match both levels while the unknown filter excludes known alternatives', async () => {
+  mode = 'grade-options';
+  try {
+    const middle = await (await get('?level=middle')).json();
+    const senior = await (await get('?level=senior')).json();
+    const unknown = await (await get('?level=unspecified')).json();
+    const all = await (await get()).json();
+    assert.equal(middle.total, 1); assert.equal(senior.total, 2);
+    assert.equal(unknown.total, 1); assert.equal(all.total, 3);
+    assert.equal(all.unspecifiedLevelCount, 1);
+  } finally { mode = 'ok'; }
+});
+
 test('Observed demand is counted even when catalogue directions have not been curated yet', async () => {
   const git = catalog.skills.find(skill => skill.code === 'git');
   const previous = git.directions;
@@ -119,7 +145,7 @@ test('A single completed snapshot has no invented comparison', async () => {
   assert.ok(value.ranking.every(item => item.delta === null)); mode = 'ok';
 });
 test('Changing the extraction policy or catalogue starts a new trend series', async () => {
-  for (mode of ['new-classifier', 'new-catalog']) {
+  for (mode of ['new-classifier', 'new-catalog', 'new-direction-classifier']) {
     const value = await (await get()).json();
     assert.equal(value.total, 3);
     assert.equal(value.previousSnapshotDate, null);
@@ -147,7 +173,7 @@ test('Missing snapshots are unavailable; a completed empty snapshot is valid', a
   mode = 'ok'; assert.equal((await get('?direction=qa')).status, 503);
 });
 test('Upstream failures and malformed data never become a demo or zero result', async () => {
-  for (mode of ['offline', 'invalid', 'wrong-direction']) {
+  for (mode of ['offline', 'invalid', 'wrong-direction', 'invalid-levels']) {
     const r = await get(); assert.equal(r.status, 503, mode); assert.ok((await r.json()).title);
   }
   mode = 'ok';

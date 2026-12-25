@@ -1,5 +1,6 @@
 using VacancyService.Application.Dto;
 using VacancyService.Application.Interfaces;
+using VacancyService.Domain.Models;
 
 namespace VacancyService.Application.Services;
 
@@ -32,6 +33,9 @@ public sealed class VacancyManager(IVacancyIngestionRepository repository, IVaca
             if (string.IsNullOrWhiteSpace(message.VacancyId) || message.VacancyId.Length > 255 ||
                 string.IsNullOrWhiteSpace(message.Title) || message.Title.Length > 500 ||
                 message.Level is not ("unspecified" or "intern" or "junior" or "middle" or "senior") ||
+                message.Levels is not null && (message.Levels.Length > 4 ||
+                    message.Levels.Any(level => level is not ("intern" or "junior" or "middle" or "senior")) ||
+                    message.Levels.Distinct().Count() != message.Levels.Length) ||
                 message.Region?.Length > 255 || message.Url?.Length > 2048 ||
                 !Terms(message.Required) || !Terms(message.Desired) || !Terms(message.Mentioned) ||
                 message.KeySkills is null || !Terms(message.KeySkills.ToArray()))
@@ -40,8 +44,18 @@ public sealed class VacancyManager(IVacancyIngestionRepository repository, IVaca
         else throw new ArgumentException("Неизвестный тип сообщения.");
 
         var resolved = message.Type == "vacancy"
-            ? await skills.ResolveAsync(message, direction, cancellation) : [];
-        await repository.StoreAsync(message, direction, resolved, cancellation);
+            ? await skills.ResolveAsync(message, direction, cancellation) : new ResolvedVacancySkills([]);
+        if (resolved.Classification is { } classification)
+        {
+            message.Required = classification.Required;
+            message.Desired = []; message.Mentioned = [];
+            message.StructureRecognized = classification.StructureRecognized;
+            message.CatalogVersion = classification.CatalogVersion;
+            message.ClassifierVersion = classification.ClassifierVersion;
+            message.ClassificationIssues = classification.Issues;
+            message.UnrecognizedTerms = classification.UnrecognizedTerms;
+        }
+        await repository.StoreAsync(message, direction, resolved.Skills, cancellation);
     }
 
     private static bool Terms(string[]? terms) => terms is { Length: <= 64 } &&
