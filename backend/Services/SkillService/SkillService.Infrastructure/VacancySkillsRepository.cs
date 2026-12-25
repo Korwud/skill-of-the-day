@@ -82,7 +82,12 @@ public sealed class VacancySkillsRepository(NpgsqlDataSource database) : IVacanc
             await connection.ExecuteAsync(new("""
                 WITH candidate AS (
                   INSERT INTO skill.unrecognized_terms(normalized, term) VALUES (@Normalized, @Term)
-                  ON CONFLICT(normalized) DO UPDATE SET normalized=EXCLUDED.normalized RETURNING id)
+                  ON CONFLICT(normalized) DO UPDATE SET
+                    status=CASE WHEN skill.unrecognized_terms.status IN ('linked','created') THEN 'pending' ELSE skill.unrecognized_terms.status END,
+                    revision=skill.unrecognized_terms.revision + CASE WHEN skill.unrecognized_terms.status IN ('linked','created') THEN 1 ELSE 0 END,
+                    skill_id=CASE WHEN skill.unrecognized_terms.status IN ('linked','created') THEN NULL ELSE skill.unrecognized_terms.skill_id END,
+                    reviewed_at=CASE WHEN skill.unrecognized_terms.status IN ('linked','created') THEN NULL ELSE skill.unrecognized_terms.reviewed_at END
+                  RETURNING id)
                 INSERT INTO skill.unrecognized_occurrences(ingestion_id, term_id) SELECT @IngestionId, id FROM candidate
                 """, new { Normalized = normalized, Term = term, IngestionId = ingestionId }, transaction, cancellationToken: cancellation));
         }

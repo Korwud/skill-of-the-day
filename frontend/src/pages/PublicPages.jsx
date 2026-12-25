@@ -1,13 +1,9 @@
 import { useAuth } from "../components/AuthProvider";
 import { request } from "../auth";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   directions,
-  statistics,
-  getScope,
   PUBLIC_SKILL_COUNT,
-  SNAPSHOT_DATE,
-  vacancyText,
   requirementTypes,
   countLabel,
 } from "../data";
@@ -15,41 +11,31 @@ import { Link, RouteExample, TypeTag, LevelSelect, RequirementLegend } from "../
 
 import Term from "../components/Term";
 import SkillTrends from "../components/SkillTrends";
+import { useMarketData, MarketDataState, marketDate } from "../components/MarketData";
 
+function MarketCard({ direction, level }) {
+  const state = useMarketData({ direction, level });
+  const { data } = state;
+  return <article className="panel market-card">
+    <h3>{directions[direction].name}</h3>
+    <MarketDataState {...state} />
+    {data && <>
+      <p className="slice-date"><Term name="updated" /> · {marketDate(data.snapshotDate)}</p>
+      <p><Term name="vacancies" />: {data.total}</p>
+      <div className="market-card-heading small"><span>Навык / тип требования</span><span>Вакансий с навыком</span></div>
+      {data.ranking.slice(0, PUBLIC_SKILL_COUNT).map(item => <div className="market-card-row" key={item.skill}>
+        <div><strong>{item.skill}</strong><TypeTag type={item.category} /></div>
+        <span className="market-count"><span className="sr-only">{countLabel(item.category)}: </span>{item.count}</span>
+      </div>)}
+      {!data.ranking.length && <p className="empty-message">Для выбранного уровня пока нет учтённых ключевых навыков.</p>}
+      {data.excludedVacancies > 0 && <p className="small muted">Не учтено вакансий: {data.excludedVacancies}. Список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена.</p>}
+    </>}
+  </article>;
+}
 function MarketCards({ level = "all" }) {
-  return (
-    <div className="three-columns market-cards">
-      {Object.entries(directions).map(([key, direction]) => {
-        const jobs = getScope({ direction: key, regions: [], level }),
-          ranking = statistics(jobs, direction.skills).slice(
-            0,
-            PUBLIC_SKILL_COUNT,
-          );
-        return (
-          <article className="panel market-card" key={key}>
-            <h3>{direction.name}</h3>
-            <p><Term name="vacancies" />: {jobs.length}</p>
-            <div className="market-card-heading small">
-              <span>Навык / тип требования</span>
-              <span>Вакансий с навыком</span>
-            </div>
-            {ranking.map((item) => (
-              <div className="market-card-row" key={item.skill}>
-                <div>
-                  <strong>{item.skill}</strong>
-                  <TypeTag type={item.category} />
-                </div>
-                <span className="market-count">
-                  <span className="sr-only">{countLabel(item.category)}: </span>
-                  {item.count}
-                </span>
-              </div>
-            ))}
-          </article>
-        );
-      })}
-    </div>
-  );
+  return <div className="three-columns market-cards">
+    {Object.keys(directions).map(direction => <MarketCard key={direction} direction={direction} level={level} />)}
+  </div>;
 }
 export function Landing() {
   const [level, setLevel] = useState("all");
@@ -116,7 +102,7 @@ export function Landing() {
           </Link>
         </div>
         <div className="public-scope">
-          <p className="slice-date"><Term name="updated" /> · {SNAPSHOT_DATE}</p>
+          <p className="small muted">По сохранённым вакансиям HH</p>
           <LevelSelect value={level} onChange={setLevel} />
         </div>
         <MarketCards level={level} />
@@ -132,118 +118,59 @@ export function Landing() {
 }
 export function Market() {
   const [direction, setDirection] = useState("analyst"),
-    [level, setLevel] = useState("all"),
-    [region, setRegion] = useState("all"),
-    [type, setType] = useState("all"),
-    [query, setQuery] = useState("");
-  const jobs = useMemo(
-    () =>
-      getScope({ direction, regions: region === "all" ? [] : [region], level }),
-    [direction, region, level],
-  );
-  const ranking = statistics(
-    jobs,
-    directions[direction].skills,
-    type,
-    query,
-  ).slice(0, PUBLIC_SKILL_COUNT);
-  return (
-    <section className="container page">
-      <h1>Какие навыки нужны работодателям</h1>
-      <div className="market-summary">
-        <p className="slice-date"><Term name="updated" /> · {SNAPSHOT_DATE}</p>
-        <p><Term name="vacancies" />: {jobs.length}</p>
-      </div>
-      <div className="market-filters">
-        <label>
-          Направление
-          <select
-            aria-label="Направление"
-            value={direction}
-            onChange={(event) => setDirection(event.target.value)}
-          >
-            {Object.entries(directions).map(([key, value]) => (
-              <option value={key} key={key}>
-                {value.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Регион
-          <select
-            aria-label="Регион"
-            value={region}
-            onChange={(event) => setRegion(event.target.value)}
-          >
-            <option value="all">Москва + удалённо</option>
-            <option>Москва</option>
-            <option>Удалённая работа</option>
-            <option>Владивосток</option>
-          </select>
-        </label>
-        <LevelSelect value={level} onChange={setLevel} />
-        <label>
-          <span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
-          <select
-            aria-label="Тип требования"
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="all">Все типы требований</option>
-            {Object.entries(requirementTypes).map(([key, name]) => (
-              <option value={key} key={key}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <RequirementLegend />
-      <section className="panel ranking">
-        <h2>Рейтинг навыков выбранного среза</h2>
-        <input
-          type="search"
-          aria-label="Поиск навыка"
-          placeholder="Найти навык…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <div className="ranking-list">
-          {ranking.map((item) => (
-            <article className="ranking-row" key={item.skill}>
-              <strong>{item.skill}</strong>
-              <TypeTag type={item.category} />
-              <span>
-                <Term name={item.category === "mentioned" ? "mention" : "requirement"}>{countLabel(item.category)}</Term>: {item.count}
-              </span>
-              <span className="small">+{item.delta} к срезу 15.10</span>
-              <Link to="plan" className="text-link">
-                {vacancyText(item.count)} ↗
-              </Link>
-            </article>
-          ))}
-          {!ranking.length && (
-            <p className="empty-message">
-              {jobs.length
-                ? "Навык не найден. Измените поиск или тип требования."
-                : "Вакансий нет. Измените регион."}
-            </p>
-          )}
-        </div>
-      </section>
-      <SkillTrends jobs={jobs} />
-      <div className="notice">
-        Рейтинг показывает требования вакансий. Персональный порядок изучения
-        зависит от ваших навыков.
-      </div>
-      <div className="actions end">
-        <Link to="plan" className="button">
-          Перейти к персональному roadmap
-        </Link>
-      </div>
+    [level, setLevel] = useState("all"), [region, setRegion] = useState("all"),
+    [type, setType] = useState("all"), [query, setQuery] = useState("");
+  const [regions, setRegions] = useState([]);
+  const state = useMarketData({ direction, level, region, type, query });
+  const { data } = state;
+  const keySkillsOnly = data?.classifierVersion === "hh-key-skills-v1";
+  useEffect(() => { if (data) setRegions(data.regions); }, [data]);
+  useEffect(() => { if (keySkillsOnly && type !== "all") setType("all"); }, [keySkillsOnly, type]);
+  return <section className="container page">
+    <h1>Какие навыки нужны работодателям</h1>
+    {data && <div className="market-summary">
+      <p className="slice-date"><Term name="updated" /> · {marketDate(data.snapshotDate)}</p>
+      <p><Term name="vacancies" />: {data.total}</p>
+    </div>}
+    <div className="market-filters">
+      <label>Направление<select aria-label="Направление" value={direction} onChange={event => {
+        setDirection(event.target.value); setRegion("all"); setRegions([]);
+      }}>{Object.entries(directions).map(([key, value]) => <option value={key} key={key}>{value.name}</option>)}</select></label>
+      <label>Регион<select aria-label="Регион" value={region} onChange={event => setRegion(event.target.value)}>
+        <option value="all">Все регионы</option>
+        {[...new Set([...regions, ...(region !== "all" ? [region] : [])])].map(value => <option key={value}>{value}</option>)}
+      </select></label>
+      <LevelSelect value={level} onChange={setLevel} />
+      {!keySkillsOnly && <label><span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
+        <select aria-label="Тип требования" value={type} onChange={event => setType(event.target.value)}>
+          <option value="all">Все типы требований</option>
+          {Object.entries(requirementTypes).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+        </select>
+      </label>}
+    </div>
+    <RequirementLegend keySkillsOnly={keySkillsOnly} />
+    <section className="panel ranking">
+      <h2>Рейтинг навыков выбранного среза</h2>
+      <input type="search" aria-label="Поиск навыка" placeholder="Найти навык…" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} />
+      <MarketDataState {...state} />
+      {data && <div className="ranking-list">
+        {data.ranking.map(item => <article className="ranking-row" key={item.skill}>
+          <strong>{item.skill}</strong><TypeTag type={item.category} />
+          <span><Term name={item.category === "mentioned" ? "mention" : "requirement"}>{countLabel(item.category)}</Term>: {item.count}</span>
+          <span className="small">{item.delta === null ? "Пока один срез" : `${item.delta > 0 ? "+" : ""}${item.delta} к срезу ${marketDate(data.previousSnapshotDate)}`}</span>
+          <Link to="plan" className="text-link">Учесть в плане ↗</Link>
+        </article>)}
+        {!data.ranking.length && <p className="empty-message">{data.total ? "Навык не найден. Измените поиск." : "Нет вакансий для расчёта по выбранным фильтрам."}</p>}
+      </div>}
     </section>
-  );
+    {data && <>
+      {data.excludedVacancies > 0 && <p className="notice">Не учтено вакансий: {data.excludedVacancies}. Список ключевых навыков пуст, содержит неизвестные справочнику навыки либо вакансия исключена из расчёта.</p>}
+      {data.unspecifiedLevelCount > 0 && <p className="small muted">У {data.unspecifiedLevelCount} вакансий уровень не определён. Они доступны при выборе «Все уровни».</p>}
+      <SkillTrends snapshots={data.trends} intervalDays={data.updateIntervalDays} />
+    </>}
+    <div className="notice">Рейтинг показывает навыки сохранённых вакансий HH. Персональный порядок изучения зависит от ваших навыков.</div>
+    <div className="actions end"><Link to="plan" className="button">Перейти к персональному roadmap</Link></div>
+  </section>;
 }
 export function Auth({ mode }) {
   const [message, setMessage] = useState(""),

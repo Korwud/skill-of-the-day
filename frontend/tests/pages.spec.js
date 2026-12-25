@@ -1,13 +1,66 @@
 import { test, expect } from "@playwright/test";
 import { demoProfile, seedProfile, basicSkills } from "../src/data.js";
 import { planFixture } from "./helpers/recommendations.js";
+import { marketFixture } from "./helpers/market.js";
 import { readFileSync } from "node:fs";
 const catalogFixture = JSON.parse(readFileSync(new URL("../../backend/Services/SkillService/catalog.example.json", import.meta.url), "utf8"));
 
 const serverProfiles = new WeakMap();
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/skills/catalog", route => route.fulfill({ status: 200, json: { ...catalogFixture, version: 1 } }));
+  let catalog = { ...catalogFixture, version: 1, skills: [...catalogFixture.skills] };
+  const queue = [
+    { id: 1, term: "Postgre SQL", count: 42 }, { id: 2, term: "RESTful", count: 32 },
+    { id: 3, term: "gRPC", count: 18 }, { id: 4, term: "team player", count: 9 },
+  ].map(item => ({ ...item, directions: ["analyst"], status: "pending", revision: 0,
+    firstSeenAt: "2026-12-20T08:00:00Z", lastSeenAt: "2026-12-23T08:00:00Z", reviewedAt: null, reason: null }));
+  await page.route("**/api/skills/admin/unrecognized**", async route => {
+    const url = new URL(route.request().url()), body = route.request().method() === "POST" ? route.request().postDataJSON() : null;
+    if (body) {
+      const [, id, action] = url.pathname.match(/unrecognized\/(\d+)\/(create|link|reject)/);
+      const item = queue.find(item => item.id === Number(id));
+      if (item.status !== "pending" || body.revision !== item.revision)
+        return route.fulfill({ status: 409, json: { title: "Запись уже обработана. Обновите накопитель." } });
+      item.status = { create: "created", link: "linked", reject: "rejected" }[action]; item.revision++;
+      item.reviewedAt = "2026-12-23T09:00:00Z"; item.reason = body.reason || null;
+      if (action !== "reject") {
+        const skill = action === "create" ? body.skill : catalog.skills.find(skill => skill.code === body.skillCode);
+        item.skillCode = skill.code; item.skillName = skill.name;
+        if (action === "create") catalog.skills.push(skill);
+        catalog.version++;
+      }
+      return route.fulfill({ status: 200, json: { id: item.id, status: item.status, revision: item.revision, catalogVersion: catalog.version, skillCode: item.skillCode } });
+    }
+    const status = url.searchParams.get("status"), query = url.searchParams.get("query").toLowerCase();
+    const scoped = queue.filter(item => item.term.toLowerCase().includes(query));
+    const items = scoped.filter(item => status === "all" || item.status === status);
+    return route.fulfill({ status: 200, json: { items, total: items.length, pending: scoped.filter(item => item.status === "pending").length,
+      processed: scoped.filter(item => item.status !== "pending").length, known: 0, occurrences: items.reduce((sum, item) => sum + item.count, 0),
+      page: 1, pageSize: 25, catalogVersion: catalog.version } });
+  });
+  await page.route("**/api/market/statistics?**", route => route.fulfill({ status: 200, json: marketFixture(new URL(route.request().url()).searchParams) }));
+  await page.route("**/api/skills/catalog", route => route.fulfill({ status: 200, json: catalog }));
+  const reviewedJobs = [
+    { id: "hh-1", title: "Системный аналитик API", required: ["sql"], structureRecognized: true, directions: ["analyst"] },
+    { id: "hh-2", title: "Тестировщик API", required: [], structureRecognized: false, directions: ["qa"] },
+  ].map(job => ({ ...job, url: "https://hh.ru/vacancy/123", snapshotDate: "2026-12-23T08:00:00Z", desired: [], mentioned: [],
+    needsReview: false, excluded: false, revision: 0, updatedAt: null }));
+  await page.route("**/api/vacancies/admin/reviews**", route => {
+    const url = new URL(route.request().url()), params = url.searchParams;
+    if (route.request().method() === "PUT") {
+      const job = reviewedJobs.find(job => job.id === url.pathname.split("/").at(-1)), body = route.request().postDataJSON();
+      if (body.revision !== job.revision) return route.fulfill({ status: 409, json: { title: "Пометки изменены другим администратором." } });
+      Object.assign(job, body, { revision: job.revision + 1, updatedAt: "2026-12-23T09:00:00Z" });
+      return route.fulfill({ status: 200, json: job });
+    }
+    const scope = reviewedJobs.filter(job => (params.get("direction") === "all" || job.directions.includes(params.get("direction"))) &&
+      (job.title.toLowerCase().includes(params.get("query").toLowerCase()) || job.id.includes(params.get("query"))));
+    const items = scope.filter(job => params.get("status") === "all" || params.get("status") === "review" && job.needsReview ||
+      params.get("status") === "excluded" && job.excluded || params.get("status") === "unrecognized" && !job.structureRecognized);
+    return route.fulfill({ status: 200, json: { page: 1, pageSize: 25, total: items.length, vacancies: scope.length, snapshotCount: 2,
+      needsReview: scope.filter(job => job.needsReview).length, excluded: scope.filter(job => job.excluded).length,
+      unrecognized: scope.filter(job => !job.structureRecognized).length, items } });
+  });
   const state = { profile: null };
   serverProfiles.set(page, state);
   await page.route("**/api/recommendations/**", route => {
@@ -68,6 +121,68 @@ async function fits(page) {
     overflow.width,
   );
 }
+
+test("Public statistics report failures and retry without falling back to browser mocks", async ({ page }) => {
+  let unavailable = true;
+  await page.route("**/api/market/**", route => unavailable
+    ? route.fulfill({ status: 503, json: { title: "Данные по этому направлению ещё не собраны." } }) : route.fallback());
+  await page.goto("/#/market");
+  await expect(page.getByRole("alert")).toContainText("ещё не собраны");
+  await expect(page.locator(".ranking-row")).toHaveCount(0);
+  await expect(page.locator(".market-summary")).toHaveCount(0);
+  await expect(page.locator(".chart-bar")).toHaveCount(0);
+  unavailable = false;
+  await page.getByRole("button", { name: "Повторить загрузку", exact: true }).click();
+  await expect(page.locator(".ranking-row").first()).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("One server snapshot shows no invented trend or growth", async ({ page }) => {
+  await page.route("**/api/market/**", route => {
+    const data = marketFixture(new URL(route.request().url()).searchParams);
+    data.previousSnapshotDate = null; data.trends = data.trends.slice(-1);
+    data.ranking = data.ranking.map(item => ({ ...item, delta: null }));
+    return route.fulfill({ status: 200, json: data });
+  });
+  await page.goto("/#/market");
+  await expect(page.locator(".ranking-row").first()).toContainText("Пока один срез");
+  await expect(page.locator(".trends")).toContainText("хотя бы два завершённых среза");
+  await expect(page.locator(".chart-bar")).toHaveCount(0);
+});
+
+test("Structured HH skills explain coverage without pretending to know requirement categories", async ({ page }) => {
+  await page.route("**/api/market/**", route => {
+    const data = marketFixture(new URL(route.request().url()).searchParams);
+    data.classifierVersion = "hh-key-skills-v1";
+    data.ranking = data.ranking.map(item => ({ ...item, category: "required" }));
+    return route.fulfill({ status: 200, json: data });
+  });
+  await page.goto("/#/market");
+  await expect(page.locator(".ranking-row").first()).toBeVisible();
+  await expect(page.getByLabel("Тип требования", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".requirement-legend")).toContainText("HH не разделяет их на обязательные и желательные");
+  await expect(page.locator(".ranking-row .tag").first()).toHaveText("Ключевой");
+  await expect(page.locator(".ranking-row").first()).toContainText("Вакансий с навыком");
+  await page.locator(".ranking-row .tag").first().getByRole("button").focus();
+  await expect(page.getByRole("tooltip")).toContainText("Обязательность навыка по тексту вакансии не определяется");
+});
+
+test("Slow old statistics cannot replace results for the latest filters", async ({ page }) => {
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  let requested;
+  const started = new Promise(resolve => { requested = resolve; });
+  await page.route("**/api/market/**", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('direction') === 'analyst') { requested(); await delayed; }
+    return route.fulfill({ status: 200, json: marketFixture(params) }).catch(() => {});
+  });
+  await page.goto("/#/market"); await started;
+  await page.getByLabel("Направление", { exact: true }).selectOption("csharp");
+  await expect(page.locator(".ranking-row").first()).toContainText("C#");
+  release();
+  await expect(page.locator(".ranking-row").first()).toContainText("C#");
+});
 
 test("Catalog import rejects invalid roots and oversized files before sending them to the server", async ({ page }) => {
   await page.goto("/#/admin");
@@ -245,6 +360,28 @@ test("Twenty skills remain name-only and fit a bounded responsive graph", async 
   }
 });
 
+test("A long skill hint fits a short viewport without covering its node", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await partialProfile(page);
+  await page.goto("/#/plan");
+  const node = page.getByRole("button", { name: "Git", exact: true });
+  await node.scrollIntoViewIfNeeded();
+  await node.evaluate(element => element.scrollIntoView({ block: "center" }));
+  await node.hover();
+  const hint = page.getByRole("tooltip");
+  await expect(hint).toBeVisible();
+  const overlap = await hint.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const anchor = [...document.querySelectorAll('.skill-node')].find(item => item.textContent === 'Git').getBoundingClientRect();
+    return { top: box.top, bottom: box.bottom, intersects: box.top < anchor.bottom && box.bottom > anchor.top };
+  });
+  expect(overlap.intersects).toBe(false);
+  expect(overlap.top).toBeGreaterThanOrEqual(0);
+  expect(overlap.bottom).toBeLessThanOrEqual(480);
+  await node.click();
+  await expect(page.getByRole("dialog", { name: "Навык в вашем плане" })).toBeVisible();
+});
+
 test.describe("Touch interaction", () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -325,7 +462,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(page.locator(".market-card")).toHaveCount(3);
   for (const card of await page.locator(".market-card").all())
     await expect(card.locator(".market-card-row")).toHaveCount(5);
-  await expect(page.locator(".slice-date")).toContainText("20.10.2026");
+  await expect(page.locator(".slice-date").first()).toContainText("20.10.2026");
   await page.goto("/#/market");
   await page.getByLabel("Направление", { exact: true }).selectOption("csharp");
   await expect(page.locator(".ranking-row").first()).toContainText("C#");
@@ -337,7 +474,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(page.locator(".ranking-row .tag")).toHaveText("Желательный");
   await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
   await expect(page.locator(".ranking-list")).toContainText(
-    "Вакансий нет",
+    "Нет вакансий для расчёта",
   );
   await expect(page.locator(".market-summary")).toContainText(
     "Вакансий: 0",
@@ -345,7 +482,7 @@ test("Public statistics use real selectors and filters, with five skills per lan
   await expect(
     page.getByText("Сортировка: вакансий с требованием"),
   ).toHaveCount(0);
-  await expect(page.locator(".trends")).toContainText("каждые 5 дней");
+  await expect(page.locator(".trends")).toContainText("интервал обновления — 5 дней");
 });
 
 test("Zero state becomes a graphical roadmap through real skill selection and persists", async ({
@@ -515,11 +652,11 @@ test("Region settings support search and keyboard dismissal; an empty scope has 
   await fits(page);
 });
 
-test("Admin actions and two manual vacancy flags are persisted locally", async ({
+test("Admin term decisions and vacancy flags use the API and survive reload", async ({
   page,
 }) => {
   await page.goto("/#/admin");
-  await expect(page.locator(".admin-metrics")).toContainText("7,5% · 9 из 120");
+  await expect(page.locator(".admin-metrics")).toContainText("Записей в очереди");
   await expect(page.locator(".raw-count")).toHaveText(["42", "32", "18", "9"]);
   const first = page.locator(".raw-row").first();
   await first
@@ -542,7 +679,7 @@ test("Admin actions and two manual vacancy flags are persisted locally", async (
   await page
     .getByRole("dialog")
     .getByLabel("Канонический навык")
-    .selectOption("REST API");
+    .selectOption("rest-api");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Сохранить", exact: true })
@@ -552,20 +689,87 @@ test("Admin actions and two manual vacancy flags are persisted locally", async (
     .first()
     .getByRole("button", { name: "Отклонить", exact: true })
     .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Отклонить", exact: true }).click();
   await expect(page.locator(".raw-row")).toHaveCount(1);
+  await page.locator(".vacancy-review-row").first().getByRole("button", { name: "Изменить пометки" }).click();
   await page.getByLabel("Требует ручной проверки", { exact: true }).check();
   await page.getByLabel("Исключить из расчёта", { exact: true }).check();
   await page
     .getByRole("button", { name: "Сохранить пометки", exact: true })
     .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".raw-row")).toHaveCount(1);
+  await page.locator(".vacancy-review-row").first().getByRole("button", { name: "Изменить пометки" }).click();
   await expect(
     page.getByLabel("Требует ручной проверки", { exact: true }),
   ).toBeChecked();
   await expect(
     page.getByLabel("Исключить из расчёта", { exact: true }),
   ).toBeChecked();
+});
+
+test("Vacancy review filters real API rows and does not restore obsolete local demo flags", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("skill-day-admin", JSON.stringify({ flags: { "hh-1": { review: true, excluded: true } } })));
+  await page.goto("/#/admin");
+  const review = page.getByRole("region", { name: "Ручная проверка вакансий", exact: true });
+  await expect(review.locator(".vacancy-review-row")).toHaveCount(2);
+  await expect(review.locator(".vacancy-metrics")).toContainText("1 из 2 (50%)");
+  await expect(review.locator(".vacancy-review-row").first()).toContainText("Без ручного исключения");
+  await review.getByLabel("Пометки вакансий", { exact: true }).selectOption("unrecognized");
+  await expect(review.locator(".vacancy-review-row")).toHaveCount(1);
+  await expect(review.locator(".vacancy-review-row")).toContainText("Тестировщик API");
+  await review.getByLabel("Направление вакансий", { exact: true }).selectOption("analyst");
+  await expect(review.locator(".vacancy-review-row")).toHaveCount(0);
+  await review.getByLabel("Пометки вакансий", { exact: true }).selectOption("all");
+  await review.getByLabel("Поиск вакансии", { exact: true }).fill("hh-1");
+  await expect(review.locator(".vacancy-review-row")).toHaveCount(1);
+  await review.getByRole("button", { name: "Изменить пометки" }).click();
+  const dialog = page.getByRole("dialog", { name: "Пометки вакансии" });
+  await expect(dialog.getByLabel("Исключить из расчёта", { exact: true })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
+});
+
+test("Vacancy outages show no fake records and conflicts preserve drafts until explicit refresh", async ({ page }) => {
+  let unavailable = true;
+  await page.route("**/api/vacancies/admin/reviews**", route => unavailable
+    ? route.fulfill({ status: 503, json: { title: "Хранилище вакансий временно недоступно." } }) : route.fallback());
+  await page.goto("/#/admin");
+  const review = page.getByRole("region", { name: "Ручная проверка вакансий", exact: true });
+  await expect(review.getByRole("alert")).toContainText("недоступно");
+  await expect(review.locator(".vacancy-review-row")).toHaveCount(0);
+  unavailable = false;
+  await review.getByRole("button", { name: "Повторить загрузку вакансий" }).click();
+  await review.locator(".vacancy-review-row").first().getByRole("button", { name: "Изменить пометки" }).click();
+  const dialog = page.getByRole("dialog", { name: "Пометки вакансии" });
+  await dialog.getByLabel("Исключить из расчёта", { exact: true }).check();
+  await page.route("**/api/vacancies/admin/reviews/hh-1", route => route.fulfill({ status: 409, json: { title: "Пометки изменены другим администратором." } }));
+  await dialog.getByRole("button", { name: "Сохранить пометки" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("другим администратором");
+  await expect(dialog.getByLabel("Исключить из расчёта", { exact: true })).toBeChecked();
+  await dialog.getByRole("button", { name: "Закрыть и обновить список" }).click();
+  await expect(dialog).toHaveCount(0);
+  await review.locator(".vacancy-review-row").first().getByRole("button", { name: "Изменить пометки" }).click();
+  await expect(dialog.getByLabel("Исключить из расчёта", { exact: true })).not.toBeChecked();
+});
+
+test("Accumulator failures never fall back to local demo rows; conflicting decisions stay visible", async ({ page }) => {
+  let unavailable = true;
+  await page.route("**/api/skills/admin/unrecognized?**", route => unavailable
+    ? route.fulfill({ status: 503, json: { title: "Хранилище навыков временно недоступно." } }) : route.fallback());
+  await page.goto("/#/admin");
+  await expect(page.locator(".accumulator").getByRole("alert")).toContainText("временно недоступно");
+  await expect(page.locator(".raw-row")).toHaveCount(0);
+  unavailable = false;
+  await page.getByRole("button", { name: "Повторить загрузку накопителя" }).click();
+  await expect(page.locator(".raw-row")).toHaveCount(4);
+  await page.route("**/api/skills/admin/unrecognized/*/link", route => route.fulfill({ status: 409, json: { title: "Справочник изменён. Обновите накопитель." } }));
+  await page.locator(".raw-row").first().getByRole("button", { name: "Связать с навыком" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Справочник изменён");
+  await page.getByRole("dialog").getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(page.locator(".raw-row")).toHaveCount(4);
 });
 
 test("Account actions send requests, keep passwords ephemeral and require deletion confirmation", async ({
@@ -774,6 +978,47 @@ test("Learning progress reflects studied skills, including zero and saved change
   await expect(progress).toHaveAttribute("aria-valuetext", "4 из 5 · 80%");
 });
 
+test("Every roadmap skill is selectable in profile even outside its catalogue direction", async ({ page }) => {
+  await partialProfile(page);
+  const state = serverProfiles.get(page);
+  state.jobs = [
+    { id: "cross-1", title: "Аналитик API", required: ["Postman"], desired: [], mentioned: [] },
+    { id: "cross-2", title: "Аналитик автоматизации", required: ["Postman", "Python"], desired: [], mentioned: [] },
+  ];
+  await page.goto("/#/plan");
+  await expect(page.getByRole("button", { name: "Postman", exact: true })).toBeVisible();
+  await page.goto("/#/profile?tab=skills");
+  const other = page.getByRole("group", { name: "Другие навыки справочника", exact: true });
+  await expect(other.getByLabel("Postman", { exact: true })).toBeVisible();
+  await other.getByRole("searchbox").fill("post");
+  await other.getByLabel("Postman", { exact: true }).check();
+  await expect(other.getByLabel("Python", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("сохранены на сервере");
+  await page.reload();
+  await expect(page.getByLabel("Postman", { exact: true })).toBeChecked();
+  await page.getByLabel("Направление", { exact: true }).selectOption("qa");
+  await expect(page.getByRole("group", { name: "Базовые навыки", exact: true }).getByLabel("Postman", { exact: true })).toBeChecked();
+  await page.getByLabel("Направление", { exact: true }).selectOption("analyst");
+  await expect(other.getByLabel("Postman", { exact: true })).toBeChecked();
+  // Only an out-of-direction skill remains studied. It still unlocks the
+  // nonzero plan because it is present in the selected vacancies.
+  for (const skill of demoProfile.skills) await page.getByLabel(skill, { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("сохранены на сервере");
+  await page.goto("/#/plan");
+  await expect(page.locator(".metrics")).toContainText("Охват · 1 из 2");
+  await expect(page.getByRole("button", { name: "Python", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Python", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Отметить навык изученным").click();
+  await expect(page.getByRole("dialog").getByLabel("Отметить навык изученным")).toBeChecked();
+  await expect(page.locator(".metrics")).toContainText("Охват · 2 из 2");
+  await page.goto("/#/profile?tab=skills");
+  await expect(page.getByLabel("Python", { exact: true })).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fits(page);
+});
+
 test("Example steps share an axis and chart bar heights follow a common linear scale", async ({ page }) => {
   for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: 900 });
@@ -800,7 +1045,8 @@ test("Example steps share an axis and chart bar heights follow a common linear s
     }
     expect(new Set(bars.map(bar => bar.height)).size).toBeGreaterThan(1);
     await page.getByLabel("Регион", { exact: true }).selectOption("Владивосток");
-    for (const bar of await page.locator(".chart-bar").all()) expect((await bar.boundingBox()).height).toBe(0);
+    await expect(page.locator(".trends")).toContainText("Нет навыков для сравнения");
+    await expect(page.locator(".chart-bar")).toHaveCount(0);
     await fits(page);
   }
 });

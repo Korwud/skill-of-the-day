@@ -1,0 +1,3256 @@
+{
+  "schemaVersion": 1,
+  "skills": [
+    {
+      "code": "requirements-analysis",
+      "name": "Анализ требований",
+      "synonyms": [
+        "анализа требований",
+        "анализом требований",
+        "анализ бизнес-требований",
+        "анализ функциональных требований",
+        "сбор требований",
+        "сбора требований",
+        "собирать требования",
+        "собирать и оформлять требования",
+        "формализация требований",
+        "формализации требований",
+        "управление требованиями",
+        "управления требованиями",
+        "разработка требований",
+        "разработки требований",
+        "анализа функциональных требований",
+        "анализировать требования",
+        "Сбор и анализ требований",
+        "Работа с требованиями"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": [
+        "analyst"
+      ]
+    },
+    {
+      "code": "data-modeling",
+      "name": "Моделирование данных",
+      "synonyms": [
+        "моделирования данных",
+        "проектирование баз данных",
+        "проектирования баз данных",
+        "проектирование БД",
+        "проектированию БД",
+        "проектирования БД",
+        "проектированию баз данных",
+        "моделирование схем баз данных",
+        "модель данных",
+        "модели данных"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": [
+        "analyst"
+      ]
+    },
+    {
+      "code": "sql",
+      "name": "SQL",
+      "synonyms": [
+        "Structured Query Language"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": [
+        "analyst",
+        "csharp",
+        "qa"
+      ]
+    },
+    {
+      "code": "rest-api",
+      "name": "REST API",
+      "synonyms": [
+        "REST",
+        "RESTful API",
+        "RESTful"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": [
+        "analyst",
+        "csharp",
+        "qa"
+      ]
+    },
+    {
+      "code": "uml",
+      "name": "UML",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": [
+        "analyst"
+      ]
+    },
+    {
+      "code": "git",
+      "name": "Git",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": [
+        "csharp"
+      ]
+    },
+    {
+      "code": "bpmn",
+      "name": "BPMN",
+      "synonyms": [
+        "BPMN 2.0"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "soap",
+      "name": "SOAP",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "csharp",
+      "name": "C#",
+      "synonyms": [
+        "С#",
+        "C Sharp",
+        "C-Sharp"
+      ],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": [
+        "csharp"
+      ]
+    },
+    {
+      "code": "dotnet",
+      "name": ".NET",
+      "synonyms": [
+        ".NET Framework",
+        ".NET Core"
+      ],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": [
+        "csharp"
+      ]
+    },
+    {
+      "code": "docker",
+      "name": "Docker",
+      "synonyms": [
+        "Docker-контейнеров"
+      ],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "entity-framework",
+      "name": "Entity Framework",
+      "synonyms": [
+        "EntityFramework",
+        "EF Core",
+        "Entity Framework Core",
+        "EF"
+      ],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "testing",
+      "name": "Тестирование",
+      "synonyms": [
+        "тестирования",
+        "тестировании",
+        "Тестирование ПО",
+        "Тестирование разработанного функционала",
+        "Тестирование разработок"
+      ],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "test-design",
+      "name": "Тест-дизайн",
+      "synonyms": [
+        "тест дизайн",
+        "тест дизайна",
+        "тест-дизайна",
+        "тест-дизайном",
+        "test design",
+        "техник тест-дизайна",
+        "техники тест-дизайна",
+        "теорию тест-дизайна"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": [
+        "qa"
+      ]
+    },
+    {
+      "code": "test-cases",
+      "name": "Тест-кейсы",
+      "synonyms": [
+        "тест-кейсов",
+        "тест кейсы",
+        "тест кейсов",
+        "test cases",
+        "написание тест-кейсов",
+        "составление тест-кейсов",
+        "тестирование по тест-кейсам",
+        "Test case"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": [
+        "qa"
+      ]
+    },
+    {
+      "code": "postman",
+      "name": "Postman",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": [
+        "qa"
+      ]
+    },
+    {
+      "code": "automated-testing",
+      "name": "Автотесты",
+      "synonyms": [
+        "автоматизированное тестирование",
+        "автоматизированного тестирования",
+        "автоматизации тестирования",
+        "автоматизация тестирования",
+        "автотестов",
+        "автотестами",
+        "Написание автотестов",
+        "Автоматизация тестов"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "python",
+      "name": "Python",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "postgresql",
+      "name": "PostgreSQL",
+      "synonyms": [
+        "Postgres",
+        "БД PostgreSQL",
+        "СУБД PostgreSQL"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "mysql",
+      "name": "MySQL",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ms-sql-server",
+      "name": "Microsoft SQL Server",
+      "synonyms": [
+        "MS SQL",
+        "MSSQL",
+        "SQL Server",
+        "MS SQL Server"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "oracle",
+      "name": "Oracle",
+      "synonyms": [
+        "База данных: Oracle"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "sqlite",
+      "name": "SQLite",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "mongodb",
+      "name": "MongoDB",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "redis",
+      "name": "Redis",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "http",
+      "name": "HTTP",
+      "synonyms": [
+        "HTTPS"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "json",
+      "name": "JSON",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "xml",
+      "name": "XML",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "html",
+      "name": "HTML",
+      "synonyms": [
+        "HTML5"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "css",
+      "name": "CSS",
+      "synonyms": [
+        "CSS3"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "javascript",
+      "name": "JavaScript",
+      "synonyms": [
+        "JS"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "typescript",
+      "name": "TypeScript",
+      "synonyms": [
+        "TS"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "java",
+      "name": "Java",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "cpp",
+      "name": "C++",
+      "synonyms": [
+        "С++"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "linux",
+      "name": "Linux",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "kafka",
+      "name": "Kafka",
+      "synonyms": [
+        "Apache Kafka"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "rabbitmq",
+      "name": "RabbitMQ",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "grpc",
+      "name": "gRPC",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "swagger",
+      "name": "Swagger",
+      "synonyms": [
+        "OpenAPI"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "jira",
+      "name": "Jira",
+      "synonyms": [
+        "Atlassian Jira"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "confluence",
+      "name": "Confluence",
+      "synonyms": [
+        "Atlassian Confluence"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "gitlab",
+      "name": "GitLab",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "jenkins",
+      "name": "Jenkins",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "kubernetes",
+      "name": "Kubernetes",
+      "synonyms": [
+        "k8s"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "oop",
+      "name": "ООП",
+      "synonyms": [
+        "объектно-ориентированное программирование",
+        "объектно-ориентированного программирования",
+        "OOP"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "solid",
+      "name": "SOLID",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "design-patterns",
+      "name": "Паттерны проектирования",
+      "synonyms": [
+        "паттернов проектирования",
+        "шаблоны проектирования",
+        "шаблонов проектирования",
+        "design patterns"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "client-server",
+      "name": "Клиент-серверная архитектура",
+      "synonyms": [
+        "клиент-серверной архитектуры",
+        "клиент серверной архитектуры",
+        "клиент-серверного взаимодействия",
+        "клиент-серверное взаимодействие",
+        "клиент-серверных приложений",
+        "клиент-серверных систем"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "software-lifecycle",
+      "name": "Жизненный цикл ПО",
+      "synonyms": [
+        "жизненного цикла ПО",
+        "жизненного цикла разработки ПО",
+        "жизненного цикла разработки",
+        "жизненного цикла программного обеспечения",
+        "SDLC",
+        "жизненный цикл разработки ПО",
+        "жизненного цикла разработки и тестирования ПО",
+        "этапов разработки"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ci-cd",
+      "name": "CI/CD",
+      "synonyms": [
+        "CI CD"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "figma",
+      "name": "Figma",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "agile",
+      "name": "Agile",
+      "synonyms": [
+        "гибкие методологии",
+        "гибким методологиям",
+        "гибких методологий"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "scrum",
+      "name": "Scrum",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "kanban",
+      "name": "Kanban",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "aspnet",
+      "name": "ASP.NET",
+      "synonyms": [
+        "ASP NET",
+        "ASP Net."
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "aspnet-core",
+      "name": "ASP.NET Core",
+      "synonyms": [
+        "ASP NET Core",
+        "ASP.NET Сore"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "wpf",
+      "name": "WPF",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "avalonia",
+      "name": "Avalonia",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "blazor",
+      "name": "Blazor",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "linq",
+      "name": "LINQ",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "xaml",
+      "name": "XAML",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "mvc",
+      "name": "MVC",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "mvvm",
+      "name": "MVVM",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "multithreading",
+      "name": "Многопоточность",
+      "synonyms": [
+        "многопоточности",
+        "многопоточное программирование",
+        "многопоточного программирования",
+        "многопоточные приложения"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "async-programming",
+      "name": "Асинхронное программирование",
+      "synonyms": [
+        "асинхронного программирования",
+        "async/await"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "unit-testing",
+      "name": "Модульное тестирование",
+      "synonyms": [
+        "модульного тестирования",
+        "юнит-тесты",
+        "unit tests",
+        "unit testing",
+        "юнит тестов",
+        "юнит-тестов",
+        "unit-тестов"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "xunit",
+      "name": "xUnit",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "nunit",
+      "name": "NUnit",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "entity-framework6",
+      "name": "Entity Framework 6",
+      "synonyms": [
+        "EF6"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "dapper",
+      "name": "Dapper",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "microservices",
+      "name": "Микросервисная архитектура",
+      "synonyms": [
+        "микросервисной архитектуры",
+        "микросервисов",
+        "микросервисного подхода",
+        "микросервисных систем"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "pytest",
+      "name": "Pytest",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "selenium",
+      "name": "Selenium",
+      "synonyms": [
+        "Selenium WebDriver"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "playwright",
+      "name": "Playwright",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "jmeter",
+      "name": "JMeter",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "allure",
+      "name": "Allure",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "charles",
+      "name": "Charles",
+      "synonyms": [
+        "Charles Proxy"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "fiddler",
+      "name": "Fiddler",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "devtools",
+      "name": "DevTools",
+      "synonyms": [
+        "Chrome DevTools",
+        "Browser Developer Tools"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "functional-testing",
+      "name": "Функциональное тестирование",
+      "synonyms": [
+        "функционального тестирования",
+        "функциональном тестировании",
+        "функциональные тесты",
+        "функциональных тестов"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "regression-testing",
+      "name": "Регрессионное тестирование",
+      "synonyms": [
+        "регрессионного тестирования",
+        "регрессионном тестировании"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "integration-testing",
+      "name": "Интеграционное тестирование",
+      "synonyms": [
+        "интеграционного тестирования",
+        "интеграционном тестировании"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "manual-testing",
+      "name": "Ручное тестирование",
+      "synonyms": [
+        "ручного тестирования",
+        "ручном тестировании",
+        "ручное функциональное тестирование",
+        "ручного функционального тестирования"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "api-testing",
+      "name": "Тестирование API",
+      "synonyms": [
+        "тестирования API",
+        "API testing"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "test-documentation",
+      "name": "Тестовая документация",
+      "synonyms": [
+        "тестовой документации",
+        "тестовой документацией",
+        "тестовую документацию",
+        "Разработка тестовой документации"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "bug-reports",
+      "name": "Баг-репорты",
+      "synonyms": [
+        "баг-репортов",
+        "баг репорты",
+        "баг репортов",
+        "bug reports",
+        "баг-трекинг",
+        "баг-трекинга",
+        "баг-треккинг",
+        "багтрекер",
+        "локализовать и описать найденные дефекты",
+        "локализировать ошибки",
+        "системы баг-трекинга",
+        "системами баг-трекинга",
+        "Составление баг-репортов"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "checklists",
+      "name": "Чек-листы",
+      "synonyms": [
+        "чек-листов",
+        "чек листы",
+        "чек листов",
+        "чек-листами",
+        "Check-list",
+        "Составление чек-листов"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "testing-theory",
+      "name": "Теория тестирования",
+      "synonyms": [
+        "теории тестирования",
+        "теорию тестирования"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "test-plan",
+      "name": "Тест-план",
+      "synonyms": [
+        "тест-планы",
+        "тест-планов",
+        "планов тестирования",
+        "планы тестирования"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "technical-specifications",
+      "name": "Технические задания",
+      "synonyms": [
+        "технических заданий",
+        "технического задания",
+        "техническое задание",
+        "ТЗ",
+        "разработка технических заданий",
+        "Написание технических заданий"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "user-stories",
+      "name": "User Stories",
+      "synonyms": [
+        "User Story",
+        "пользовательских историй"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "use-cases",
+      "name": "Use Cases",
+      "synonyms": [
+        "Use Case",
+        "сценариев использования"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-processes",
+      "name": "Моделирование бизнес-процессов",
+      "synonyms": [
+        "моделирования бизнес-процессов",
+        "описания бизнес-процессов",
+        "бизнес-процессов",
+        "бизнес процессы",
+        "бизнес-процессы",
+        "моделирование процессов",
+        "моделирования процессов",
+        "Моделирование бизнес процессов"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "erd",
+      "name": "ER-диаграммы",
+      "synonyms": [
+        "ERD",
+        "ER диаграммы",
+        "ER-диаграмм"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "algorithms-data-structures",
+      "name": "Алгоритмы и структуры данных",
+      "synonyms": [
+        "алгоритмов и структур данных"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "epc",
+      "name": "EPC",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "clickhouse",
+      "name": "ClickHouse",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "mobile-testing",
+      "name": "Тестирование мобильных приложений",
+      "synonyms": [
+        "тестирования мобильных приложений",
+        "тестирования мобильных",
+        "тестирование мобильных"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ui-testing",
+      "name": "Тестирование UI",
+      "synonyms": [
+        "тестирования UI",
+        "UI testing",
+        "Тестирование пользовательского интерфейса",
+        "Тестирование GUI"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "databases",
+      "name": "Базы данных",
+      "synonyms": [
+        "базами данных",
+        "баз данных",
+        "БД",
+        "СУБД",
+        "хранилищами данных",
+        "Работа с базами данных",
+        "Основы баз данных"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "relational-databases",
+      "name": "Реляционные базы данных",
+      "synonyms": [
+        "реляционных БД",
+        "реляционными базами данных",
+        "реляционных баз данных",
+        "реляционные СУБД",
+        "реляционных СУБД"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "version-control",
+      "name": "Контроль версий",
+      "synonyms": [
+        "контроля версий",
+        "системы контроля версий",
+        "системами контроля версий",
+        "системой контроля версий"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "software-development",
+      "name": "Разработка ПО",
+      "synonyms": [
+        "разработки ПО",
+        "разработки программного обеспечения",
+        "технологий разработки ПО"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "programming",
+      "name": "Программирование",
+      "synonyms": [
+        "программирования"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "debugging",
+      "name": "Диагностика ошибок",
+      "synonyms": [
+        "читать логи",
+        "чтение логов",
+        "чтении логов",
+        "локализация ошибок",
+        "локализации ошибок",
+        "первично локализировать ошибку"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "desktop-testing",
+      "name": "Тестирование десктопных приложений",
+      "synonyms": [
+        "тестирования десктопных приложений"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "mobile-architecture",
+      "name": "Архитектура мобильных приложений",
+      "synonyms": [
+        "устройства мобильных приложений"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "desktop-architecture",
+      "name": "Архитектура десктопных приложений",
+      "synonyms": [
+        "устройства десктопных приложений"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "windows",
+      "name": "Windows",
+      "synonyms": [
+        "ОС Windows"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "domain-driven-design",
+      "name": "Domain-Driven Design",
+      "synonyms": [
+        "DDD",
+        "Domain Driven Design"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "highload",
+      "name": "Высоконагруженные системы",
+      "synonyms": [
+        "highload",
+        "высоконагруженных систем"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "sql-joins",
+      "name": "Объединения SQL",
+      "synonyms": [
+        "JOIN",
+        "JOINS"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "sql-indexes",
+      "name": "Индексы SQL",
+      "synonyms": [
+        "индексы",
+        "индексов",
+        "индексация",
+        "индексации"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "sql-subqueries",
+      "name": "Подзапросы SQL",
+      "synonyms": [
+        "подзапросы",
+        "подзапросов",
+        "вложенные запросы",
+        "вложенных запросов"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "test-methods",
+      "name": "Методы тестирования",
+      "synonyms": [
+        "методов тестирования",
+        "методик тестирования",
+        "методологии тестирования",
+        "методологий тестирования",
+        "инструментов тестирования"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "test-artifacts",
+      "name": "Артефакты тестирования",
+      "synonyms": [
+        "артефактов тестирования",
+        "базовых артефактов тестирования"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "api",
+      "name": "Работа с API",
+      "synonyms": [
+        "API",
+        "API-интерфейсы"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "english",
+      "name": "Английский язык",
+      "synonyms": [
+        "английского языка",
+        "английским языком",
+        "английского"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "technical-reading",
+      "name": "Чтение технической документации",
+      "synonyms": [
+        "чтения технической документации"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "teamwork",
+      "name": "Работа в команде",
+      "synonyms": [
+        "работать в команде",
+        "работы в команде",
+        "командной работы",
+        "уметь работать в команде",
+        "Умение работать в коллективе"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "communication",
+      "name": "Коммуникация",
+      "synonyms": [
+        "коммуникативные навыки",
+        "коммуникативных навыков",
+        "коммуникабельность",
+        "коммуникабельности",
+        "Деловое общение",
+        "Деловая коммуникация"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "analytical-thinking",
+      "name": "Аналитическое мышление",
+      "synonyms": [
+        "аналитический склад ума",
+        "аналитические способности",
+        "Analytical skills"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "attention-to-detail",
+      "name": "Внимательность к деталям",
+      "synonyms": [
+        "внимание к деталям",
+        "внимательность",
+        "Точность и внимательность к деталям"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "independence",
+      "name": "Самостоятельность",
+      "synonyms": [
+        "самостоятельно решать задачи",
+        "самостоятельному поиску решений"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "learnability",
+      "name": "Обучаемость",
+      "synonyms": [
+        "быстро обучаться",
+        "желание развиваться и обучаться новому",
+        "готовность осваивать новое",
+        "готовность развиваться",
+        "желание учиться",
+        "обучаться новому"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "excel",
+      "name": "Excel",
+      "synonyms": [
+        "Microsoft Excel",
+        "MS Excel"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "hive",
+      "name": "Hive",
+      "synonyms": [
+        "Apache Hive"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "hdfs",
+      "name": "HDFS",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "bitrix24",
+      "name": "Bitrix24",
+      "synonyms": [
+        "Битрикс24"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "crm",
+      "name": "CRM",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "fastreport",
+      "name": "FastReport",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "helpdesk",
+      "name": "HelpDesk",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "bpm-systems",
+      "name": "BPM-системы",
+      "synonyms": [
+        "BPM системы",
+        "ВРМ системы"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "task-setting",
+      "name": "Постановка задач разработчикам",
+      "synonyms": [
+        "постановки задач разработчикам",
+        "ставить задачи разработчикам",
+        "задачи разработчикам"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "clean-code",
+      "name": "Чистый код",
+      "synonyms": [
+        "чистый и понятный код",
+        "чистого кода"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "load-testing",
+      "name": "Нагрузочное тестирование",
+      "synonyms": [
+        "нагрузочного тестирования",
+        "нагрузочном тестировании"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "development-processes",
+      "name": "Процессы разработки",
+      "synonyms": [
+        "процессов разработки",
+        "технологии разработки ПО"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "web-development",
+      "name": "Веб-разработка",
+      "synonyms": [
+        "веб-разработки",
+        "web-разработки"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "data-storage",
+      "name": "Хранение данных",
+      "synonyms": [
+        "хранилища данных",
+        "прочими хранилищами"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "systems-integration",
+      "name": "Интеграция систем",
+      "synonyms": [
+        "интеграциями",
+        "интеграции систем",
+        "интеграционного взаимодействия",
+        "Системная интеграция"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "responsibility",
+      "name": "Ответственность",
+      "synonyms": [
+        "ответственный подход к работе",
+        "ответственного подхода к работе"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "word",
+      "name": "Word",
+      "synonyms": [
+        "Microsoft Word",
+        "MS Word"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "office",
+      "name": "Microsoft Office",
+      "synonyms": [
+        "MS Office",
+        "Office"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "visio",
+      "name": "Visio",
+      "synonyms": [
+        "Microsoft Visio",
+        "MS Visio"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "drawio",
+      "name": "Draw.io",
+      "synonyms": [
+        "draw io",
+        "diagrams.net"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "axure",
+      "name": "Axure",
+      "synonyms": [
+        "Axure RP"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "aris",
+      "name": "ARIS",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "web-testing",
+      "name": "Тестирование веб-приложений",
+      "synonyms": [
+        "тестирования веб-приложений",
+        "тестирования web-приложений",
+        "web тестирование"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "documentation",
+      "name": "Документирование",
+      "synonyms": [
+        "подготовка документации",
+        "подготовки документации",
+        "ведение документации",
+        "ведения документации",
+        "Разработка документации",
+        "оформление документации"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ui-prototyping",
+      "name": "Прототипирование интерфейсов",
+      "synonyms": [
+        "прототипирования интерфейсов"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "system-analysis",
+      "name": "Системный анализ",
+      "synonyms": [
+        "System Analysis"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-analysis",
+      "name": "Бизнес-анализ",
+      "synonyms": [
+        "Бизнес анализ",
+        "Business Analysis"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "data-analysis",
+      "name": "Анализ данных",
+      "synonyms": [
+        "Data Analysis"
+      ],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "information-analysis",
+      "name": "Сбор и анализ информации",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "information-processing",
+      "name": "Работа с большими объёмами информации",
+      "synonyms": [
+        "Работа с большим объемом информации"
+      ],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-requirements",
+      "name": "Разработка бизнес-требований",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "functional-requirements",
+      "name": "Разработка функциональных требований",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "nonfunctional-requirements",
+      "name": "Разработка нефункциональных требований",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-process-analysis",
+      "name": "Анализ бизнес-процессов",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-process-optimization",
+      "name": "Оптимизация бизнес-процессов",
+      "synonyms": [
+        "Оптимизация бизнес процессов"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-process-automation",
+      "name": "Автоматизация бизнес-процессов",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "integration-design",
+      "name": "Проектирование интеграций",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "solution-design",
+      "name": "Проектирование решений",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "use-case-analysis",
+      "name": "Use Case Analysis",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "user-flow",
+      "name": "User Flow",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "user-documentation",
+      "name": "Разработка пользовательской документации",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "technical-documentation",
+      "name": "Техническая документация",
+      "synonyms": [
+        "Разработка технической документации"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "instructions",
+      "name": "Разработка инструкций",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "plantuml",
+      "name": "PlantUML",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "idef0",
+      "name": "IDEF0",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "idef",
+      "name": "IDEF",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "c4-model",
+      "name": "C4",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "xsd",
+      "name": "XSD",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "json-api",
+      "name": "JSON API",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "graphql",
+      "name": "GraphQL",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "websocket",
+      "name": "WebSocket",
+      "synonyms": [
+        "WebSockets"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "nosql",
+      "name": "NoSQL",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "plsql",
+      "name": "PL/SQL",
+      "synonyms": [
+        "Oracle Pl/SQL"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "tsql",
+      "name": "T-SQL",
+      "synonyms": [
+        "Transact-SQL"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "etl",
+      "name": "ETL",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "dwh",
+      "name": "DWH",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "olap",
+      "name": "OLAP",
+      "synonyms": [
+        "Olap (online analytical processing)"
+      ],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "airflow",
+      "name": "Airflow",
+      "synonyms": [
+        "Apache Airflow"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "elasticsearch",
+      "name": "Elasticsearch",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "datalens",
+      "name": "DataLens",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "cognos",
+      "name": "Cognos BI",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "qlik-sense",
+      "name": "Qlik Sense",
+      "synonyms": [
+        "QlikSense"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "quality-assurance",
+      "name": "Обеспечение качества ПО",
+      "synonyms": [
+        "QA",
+        "Software Quality Assurance"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "junit",
+      "name": "JUnit",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "testng",
+      "name": "TestNG",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "selenide",
+      "name": "Selenide",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "selenium-ide",
+      "name": "Selenium IDE",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "testrail",
+      "name": "TestRail",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "testit",
+      "name": "Test IT",
+      "synonyms": [
+        "TestIT"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "zephyr-scale",
+      "name": "Zephyr Scale",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "stlc",
+      "name": "STLC",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "smoke-testing",
+      "name": "Smoke-тестирование",
+      "synonyms": [
+        "Smoke testing"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "system-testing",
+      "name": "Системное тестирование",
+      "synonyms": [
+        "System testing"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "stability-testing",
+      "name": "Тестирование стабильности",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "acceptance-testing",
+      "name": "Приёмочное тестирование",
+      "synonyms": [
+        "Приемочное тестирование",
+        "Acceptance testing"
+      ],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "acceptance-criteria",
+      "name": "Критерии приёмки",
+      "synonyms": [
+        "Acceptance criteria"
+      ],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "crossplatform-testing",
+      "name": "Кроссплатформенное тестирование",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "crossbrowser-testing",
+      "name": "Кроссбраузерное тестирование",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "exploratory-testing",
+      "name": "Исследовательское тестирование",
+      "synonyms": [
+        "Exploratory testing"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "e2e-testing",
+      "name": "Сквозное тестирование",
+      "synonyms": [
+        "End-to-end testing"
+      ],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "game-testing",
+      "name": "Тестирование игр",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "security-testing",
+      "name": "Тестирование безопасности",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "android",
+      "name": "Android",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ios",
+      "name": "iOS",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "android-testing",
+      "name": "Тестирование Android",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ios-testing",
+      "name": "Тестирование iOS",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "android-studio",
+      "name": "Android Studio",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "xcode",
+      "name": "Xcode",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "appium",
+      "name": "Appium",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "soapui",
+      "name": "SoapUI",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "insomnia",
+      "name": "Insomnia",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "wireshark",
+      "name": "Wireshark",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "bash",
+      "name": "Bash",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "unix",
+      "name": "Unix",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "tcp-ip",
+      "name": "TCP/IP",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ethernet",
+      "name": "Ethernet",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "grafana",
+      "name": "Grafana",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "prometheus",
+      "name": "Prometheus",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "kibana",
+      "name": "Kibana",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "gitlab-ci",
+      "name": "GitLab CI",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "github",
+      "name": "GitHub",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "openshift",
+      "name": "OpenShift",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "cucumber",
+      "name": "Cucumber",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "cypress",
+      "name": "Cypress",
+      "synonyms": [],
+      "directions": [
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "bdd",
+      "name": "BDD",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "angular",
+      "name": "Angular",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "vue",
+      "name": "Vue.js",
+      "synonyms": [
+        "VueJS"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "go",
+      "name": "Go",
+      "synonyms": [
+        "Golang"
+      ],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "unity",
+      "name": "Unity",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "wcf",
+      "name": "WCF",
+      "synonyms": [],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "winforms",
+      "name": "Windows Forms",
+      "synonyms": [
+        "WinForms"
+      ],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "modbus",
+      "name": "Modbus",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "ftp",
+      "name": "FTP",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "sftp",
+      "name": "SFTP",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "smb",
+      "name": "SMB",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "s3",
+      "name": "S3",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "orm",
+      "name": "ORM",
+      "synonyms": [],
+      "directions": [
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "code-review",
+      "name": "Code Review",
+      "synonyms": [],
+      "directions": [
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec",
+      "name": "1С",
+      "synonyms": [
+        "1C"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-enterprise8",
+      "name": "1С:Предприятие 8",
+      "synonyms": [
+        "1С: Предприятие 8"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-document-management",
+      "name": "1С:Документооборот",
+      "synonyms": [
+        "1С: Документооборот"
+      ],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-payroll-hr",
+      "name": "1С:Зарплата и управление персоналом",
+      "synonyms": [
+        "1С: Зарплата и управление персоналом"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-accounting",
+      "name": "1С:Бухгалтерия",
+      "synonyms": [
+        "1С: Бухгалтерия",
+        "1C: Бухгалтерия"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-holding-management",
+      "name": "1С:Управление холдингом",
+      "synonyms": [
+        "1С: Управление Холдингом"
+      ],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-manufacturing",
+      "name": "1С:Управление производственным предприятием",
+      "synonyms": [
+        "1С: Управление Производственным Предприятием"
+      ],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-erp",
+      "name": "1С:ERP",
+      "synonyms": [
+        "1C: ERP",
+        "1С: ERP",
+        "1С: ERP Управление предприятием"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-programming",
+      "name": "Программирование 1С",
+      "synonyms": [
+        "1С программирование"
+      ],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "erp",
+      "name": "ERP",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-erp-systems",
+      "name": "ERP-системы на базе 1С",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "wms",
+      "name": "WMS",
+      "synonyms": [
+        "WMS-системы"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "waterfall",
+      "name": "Waterfall",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "gost34",
+      "name": "ГОСТ 34",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "gost19",
+      "name": "ГОСТ 19",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "redmine",
+      "name": "Redmine",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "camunda",
+      "name": "Camunda",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "youtrack",
+      "name": "YouTrack",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "miro",
+      "name": "Miro",
+      "synonyms": [],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "backlog-management",
+      "name": "Управление бэклогом",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "enterprise-architect",
+      "name": "Enterprise Architect",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "bpmsoft",
+      "name": "BPMSoft",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "business-requirements-documentation",
+      "name": "Документирование бизнес-требований",
+      "synonyms": [],
+      "directions": [
+        "analyst"
+      ],
+      "basicFor": []
+    },
+    {
+      "code": "onec-enterprise",
+      "name": "1С:Предприятие",
+      "synonyms": [
+        "1С: Предприятие"
+      ],
+      "directions": [
+        "analyst",
+        "csharp",
+        "qa"
+      ],
+      "basicFor": []
+    }
+  ]
+}

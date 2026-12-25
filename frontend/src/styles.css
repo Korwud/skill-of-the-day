@@ -2566,3 +2566,25 @@ input[type="checkbox"] {
   .auth-mini-route > div { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1fr); }
   .auth-mini-route article strong { font-size: 13px; }
 }
+
+.accumulator-controls, .accumulator-summary, .accumulator-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: end;
+  justify-content: space-between;
+  margin-block: 20px;
+}
+.accumulator-controls label { flex: 1 1 180px; min-width: 0; }
+.accumulator-controls input, .accumulator-controls select { width: 100%; }
+.accumulator-pagination { align-items: center; }
+.raw-term-meta { display: block; margin-top: 8px; }
+.raw-row > div { min-width: 0; overflow-wrap: anywhere; }
+.raw-decision p { margin-block: 8px; }
+.review-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 16px; }
+.vacancy-review { margin-block: 24px; }
+.vacancy-review-row { display: flex; flex-wrap: wrap; align-items: start; gap: 20px; justify-content: space-between; padding-block: 20px; border-bottom: 1px solid var(--border, #d7dce5); }
+.vacancy-review-row > div { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.vacancy-review-row h3 { margin-top: 0; }
+.vacancy-flag-fields { display: grid; gap: 16px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.vacancy-flag-fields .checkbox-row { align-items: start; }

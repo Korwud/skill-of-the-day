@@ -5,7 +5,7 @@ public sealed record GatewayHealthReport(string Status, DateTimeOffset CheckedAt
 
 public sealed class GatewayHealth(IHttpClientFactory clients)
 {
-    public static readonly string[] Services = ["auth", "profile", "skills", "recommendations"];
+    public static readonly string[] Services = ["auth", "profile", "skills", "recommendations", "market", "vacancies"];
 
     public static void Register(WebApplicationBuilder builder)
     {
@@ -32,7 +32,7 @@ public sealed class GatewayHealth(IHttpClientFactory clients)
 
     public async Task<GatewayHealthReport> CheckAsync(CancellationToken cancellation)
     {
-        // All probes share the caller's cancellation and run in parallel, not 4 × 3 seconds.
+        // All probes share the caller's cancellation and run in parallel.
         var services = await Task.WhenAll(Services.Select(name => ProbeAsync(name, cancellation)));
         return new(services.All(service => service.Status == "ready") ? "ready" : "unavailable",
             DateTimeOffset.UtcNow, services);

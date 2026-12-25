@@ -23,6 +23,7 @@ public static class DependencyInjection
         if (configuration["Database:Password"] is { Length: > 0 } password) connection.Password = password;
         services.AddSingleton(NpgsqlDataSource.Create(connection.ConnectionString));
         services.AddScoped<IVacancyIngestionRepository, VacancyIngestionRepository>();
+        services.AddScoped<IVacancyReviewRepository, VacancyReviewRepository>();
         var address = configuration["Skills:Address"] ?? "http://skill-service:8080/";
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
             !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))

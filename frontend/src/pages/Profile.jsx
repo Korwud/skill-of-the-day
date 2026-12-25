@@ -3,6 +3,7 @@ import { directions, basicSkills } from "../data";
 import { Link, TypeTag, LevelSelect, RequirementLegend } from "../components/UI";
 import Term from "../components/Term";
 import LearningProgress from "../components/LearningProgress";
+import { useCatalog } from "../components/CatalogProvider";
 import RegionPicker from "../RegionPicker";
 import AccountSettings from "../AccountSettings";
 
@@ -15,6 +16,7 @@ const tabs = [
 ];
 
 export default function Profile({ profile, update, onDelete }) {
+  const { catalog } = useCatalog();
   const [draft, setDraft] = useState(structuredClone(profile)),
     [message, setMessage] = useState(""), [tab, setTab] = useState(() => {
       const requested = new URLSearchParams(location.hash.split("?")[1]).get("tab");
@@ -23,6 +25,7 @@ export default function Profile({ profile, update, onDelete }) {
     [verticalTabs, setVerticalTabs] = useState(() => matchMedia("(min-width: 768px)").matches);
   const tablist = useRef(null);
   const skills = directions[draft.direction].skills;
+  const otherSkills = catalog.skills.filter(skill => !skill.directions.includes(draft.direction)).map(skill => skill.name);
   useEffect(() => { setDraft(structuredClone(profile)); }, [profile.version]);
   useEffect(() => {
     const media = matchMedia("(min-width: 768px)");
@@ -81,10 +84,8 @@ export default function Profile({ profile, update, onDelete }) {
               <RequirementLegend />
               <div className="panel classification-explanation">
                 <h2>Как читать требования</h2>
-                <p><Term name="required" /> — нужен для включения вакансии в <Term name="coverage">охват</Term>.</p>
-                <p><Term name="desired" /> — преимущество при отклике, не ограничивает охват.</p>
-                <p><Term name="mentioned" /> — упоминание в вакансии, не требование.</p>
-                <p className="small muted">Классификация — пояснение типов, а не настройка расчёта. В публичной статистике есть отдельный фильтр по типу требования.</p>
+                <p><Term name="required" /> — навык из отдельного списка вакансии HH. Для включения вакансии в <Term name="coverage">охват</Term> нужно изучить все навыки этого списка.</p>
+                <p className="small muted">Обязательность навыков по тексту вакансии не определяется. Соответствие списку не гарантирует соответствия всем требованиям работодателя.</p>
               </div>
             </>}
             {tab === id && ["regions", "skills"].includes(id) && <form className="panel profile-form" onSubmit={save}>
@@ -106,8 +107,10 @@ export default function Profile({ profile, update, onDelete }) {
                 <SkillGroup key={`${draft.direction}-specialized`} term="specialized" title="Специализированные навыки"
                   skills={skills.filter(skill => !basicSkills[draft.direction].includes(skill))}
                   selected={draft.skills} toggle={toggle} />
-                {draft.skills.some(skill => !skills.includes(skill)) && <p className="small muted">Навыки других направлений сохранены в профиле.</p>}
-                <div className="notice">В профиле доступен полный список. Изученные базовые навыки скрываются только из рекомендаций плана.</div>
+                {otherSkills.length > 0 && <SkillGroup key={`${draft.direction}-other`} title="Другие навыки справочника"
+                  description="Эти навыки пока не привязаны к выбранному направлению в справочнике. Их тоже можно отметить изученными: если они встречаются в ваших вакансиях, план их учтёт."
+                  skills={otherSkills} selected={draft.skills} toggle={toggle} />}
+                <div className="notice">Доступны все навыки справочника. Прогресс выше относится к навыкам направления. При смене направления изученные навыки сохраняются. Изученные базовые навыки скрываются только из рекомендаций плана.</div>
               </>}
               <div className="actions"><button className="button">Сохранить изменения</button></div>
               {message && <p role="status" className="notice">{message}</p>}
@@ -118,11 +121,12 @@ export default function Profile({ profile, update, onDelete }) {
     </section>
   );
 }
-function SkillGroup({ title, term, skills, selected, toggle }) {
+function SkillGroup({ title, term, description, skills, selected, toggle }) {
   const [query, setQuery] = useState("");
   const filtered = skills.filter(skill => skill.toLowerCase().includes(query.toLowerCase()));
   return <fieldset className="skill-group panel" aria-label={title}>
-    <legend><Term name={term}>{title}</Term></legend>
+    <legend>{term ? <Term name={term}>{title}</Term> : title}</legend>
+    {description && <p className="small muted">{description}</p>}
     <input type="search" aria-label={`Поиск: ${title.toLowerCase()}`} placeholder="Найти навык…"
       value={query} onChange={event => setQuery(event.target.value)} />
     {filtered.map(skill => <div className="profile-skill-row" key={skill}>

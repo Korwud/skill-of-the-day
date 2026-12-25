@@ -96,6 +96,48 @@ var savedVersion = (await catalog.GetAsync(cancellation)).Version;
 await catalog.SeedIfEmptyAsync(cancellation);
 Check((await catalog.GetAsync(cancellation)).Version == savedVersion, "ingestion and restarts do not reseed or change the catalog version");
 
+var reviews = new UnrecognizedTermsRepository(database);
+VacancySkillsMessage Unknown(string term) => new()
+{
+    Snapshot = Guid.NewGuid(), Direction = "qa", VacancyId = "review-fixture", KeySkills = [term]
+};
+var rejectedMessage = Unknown("Rejected review fixture");
+await repository.IngestAsync(rejectedMessage, cancellation);
+var pending = await reviews.ListAsync(new(Query: "Rejected review fixture"), cancellation);
+var rejectedTerm = pending.Items.Single();
+var actor = Guid.NewGuid();
+await reviews.RejectAsync(rejectedTerm.Id, new(rejectedTerm.Revision, "Не навык"), actor, cancellation);
+rejectedMessage.Snapshot = Guid.NewGuid();
+await repository.IngestAsync(rejectedMessage, cancellation);
+Check((await reviews.ListAsync(new(Query: "Rejected review fixture"), cancellation)).Total == 0 &&
+    (await reviews.ListAsync(new(Query: "Rejected review fixture", Status: "rejected"), cancellation)).Total == 1,
+    "rejected decisions survive a new Kafka occurrence without deleting evidence");
+
+var linkedMessage = Unknown("Linked review fixture");
+await repository.IngestAsync(linkedMessage, cancellation);
+var page = await reviews.ListAsync(new(Query: "Linked review fixture"), cancellation);
+var linkedTerm = page.Items.Single();
+await reviews.LinkAsync(linkedTerm.Id, new(linkedTerm.Revision, page.CatalogVersion, "sql"), actor, cancellation);
+linkedMessage.Snapshot = Guid.NewGuid();
+await repository.IngestAsync(linkedMessage, cancellation);
+Check((await repository.ResolveAsync(linkedMessage.Key, cancellation))!.Skills.Single().Code == "sql",
+    "a reviewed alias resolves subsequent ingestion to an existing numeric ID");
+// An explicit later catalogue edit may remove an alias. A real new unknown occurrence
+// reopens its queue entry with a new revision; the previous review audit stays intact.
+var beforeRemoval = await catalog.GetAsync(cancellation);
+var sqlWithoutReviewedAlias = beforeRemoval.Skills.Single(item => item.Code == "sql") with
+{
+    Synonyms = beforeRemoval.Skills.Single(item => item.Code == "sql").Synonyms
+        .Where(value => value != "Linked review fixture").ToArray()
+};
+await catalog.ImportAsync(new(1, [sqlWithoutReviewedAlias]), beforeRemoval.Version, actor, false, cancellation);
+linkedMessage.Snapshot = Guid.NewGuid();
+await repository.IngestAsync(linkedMessage, cancellation);
+var reopened = (await reviews.ListAsync(new(Query: "Linked review fixture"), cancellation)).Items.Single();
+Check(reopened.Status == "pending" && reopened.Revision == 2 && reopened.SkillCode is null &&
+    await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM skill.unrecognized_reviews WHERE term_id=@Id", new { reopened.Id }) == 1,
+    "removing an alias reopens future unknown occurrences without losing review history");
+
 // HTTP failure and response validation must not turn missing IDs into a successful empty batch.
 var vacancy = new VacancyService.Application.Dto.VacancyProcessedMessage
 { Snapshot = Guid.NewGuid(), VacancyId = "http", Required = ["sql"], ClassifierVersion = "rules-v1" };

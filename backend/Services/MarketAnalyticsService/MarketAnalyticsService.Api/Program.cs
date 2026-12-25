@@ -5,6 +5,7 @@ using FluentMigrator.Runner;
 using MarketAnalyticsService.Application.Interfaces;
 using MarketAnalyticsService.Infrastructure.Clients;
 using MarketAnalyticsService.Infrastructure.Configurations;
+using MarketAnalyticsService.Application.Services;
 using Npgsql;
 
 if (args.Contains("--healthcheck"))
@@ -39,6 +40,23 @@ void ConfigureHh(HttpClient client)
 }
 builder.Services.AddHttpClient<IDirectionClient, DirectionClient>(ConfigureHh);
 builder.Services.AddHttpClient<IRegionClient, RegionClient>(ConfigureHh);
+foreach (var (name, key, fallback) in new[] {
+    ("market-vacancies", "Vacancies:Address", "http://vacancy-service:8080/"),
+    ("market-skills", "Skills:Address", "http://skill-service:8080/") })
+{
+    var source = builder.Configuration[key] ?? fallback;
+    if (!Uri.TryCreate(source, UriKind.Absolute, out var sourceUri) || sourceUri.Scheme is not ("http" or "https") ||
+        !string.IsNullOrEmpty(sourceUri.UserInfo) || !string.IsNullOrEmpty(sourceUri.Query) || !string.IsNullOrEmpty(sourceUri.Fragment))
+        throw new InvalidOperationException($"{key} must be an HTTP(S) URL without credentials, query or fragment.");
+    builder.Services.AddHttpClient(name, client =>
+    {
+        client.BaseAddress = new Uri(source.TrimEnd('/') + "/");
+        client.Timeout = TimeSpan.FromSeconds(8);
+        client.MaxResponseContentBufferSize = 32_000_000;
+    });
+}
+builder.Services.AddScoped<IMarketSource, HttpMarketSource>();
+builder.Services.AddScoped<MarketService>();
 
 var app = builder.Build();
 if (args.Contains("--migrate") || builder.Configuration.GetValue("MarketAnalytics:AutoMigrate", false))
@@ -53,6 +71,10 @@ app.Use(async (http, next) =>
 {
     http.Response.Headers.CacheControl = "no-store";
     try { await next(); }
+    catch (MarketUnavailableException error)
+    {
+        await Results.Problem(statusCode: 503, title: error.Message).ExecuteAsync(http);
+    }
     catch (Exception error) when (error is NpgsqlException or SocketException or TimeoutException)
     {
         app.Logger.LogError(error, "Dictionary database unavailable");

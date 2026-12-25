@@ -41,7 +41,7 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
   try {
     await new Promise(resolve => hh.listen(0, '0.0.0.0', resolve));
     const config = JSON.parse((await run(['compose', '-f', 'compose.yaml', '-f', 'compose.vacancies.yaml', 'config', '--format', 'json'])).stdout);
-    const names = ['kafka', 'kafka-init', 'skill-service', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service'];
+    const names = ['kafka', 'kafka-init', 'skill-service', 'vacancy-service', 'vacancy-processing-service', 'vacancy-collector-service', 'market-analytics-service'];
     const services = Object.fromEntries(names.map(name => {
       const { networks, restart, ports, ...service } = config.services[name];
       if (service.build) service.image = 'skill-day-' + name + ':latest';
@@ -66,6 +66,12 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     storage.depends_on = { 'test-db': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' },
       'skill-service': { condition: 'service_healthy' } };
     storage.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
+    const market = services['market-analytics-service'];
+    market.environment.ConnectionStrings__DefaultConnection = 'Host=test-db;Database=vacancy_pipeline_test;Username=postgres';
+    market.environment.Database__Password = password;
+    delete market.environment.OTEL_EXPORTER_OTLP_ENDPOINT;
+    market.depends_on = { 'vacancy-service': { condition: 'service_healthy' } };
+    market.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
     const processing = services['vacancy-processing-service'];
     processing.environment.Skills__CacheSeconds = '0';
     const collector = services['vacancy-collector-service'];
@@ -82,6 +88,8 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       const port = (await compose('port', service, '8080')).stdout.trim(); return 'http://' + port;
     }
     let api = await address('vacancy-service'); const collect = await address('vacancy-collector-service');
+    const publicMarket = await address('market-analytics-service');
+    assert.equal((await fetch(publicMarket + '/market/statistics?direction=analyst')).status, 503);
     const sql = async (service, db, statement) => (await compose('exec', '-T', service, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db, '-At', '-c', statement)).stdout.trim();
     await sql('test-skill-db', 'skill_pipeline_test', "INSERT INTO skill.skill_synonyms(skill_id,synonym) SELECT id,'Structured Query Language' FROM skill.skills WHERE code='sql'; UPDATE skill.catalog_state SET version=2;");
     const resolve = async (key) => fetch(await address('skill-service') + '/internal/skills/vacancies/resolve', {
@@ -117,36 +125,47 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       throw new Error('No complete snapshot for ' + direction);
     }
     const snapshots = await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot));
+    const statisticsResponse = await fetch(publicMarket + '/market/statistics?direction=analyst');
+    assert.equal(statisticsResponse.status, 200);
+    const statistics = await statisticsResponse.json();
+    assert.equal(statistics.snapshotId, snapshots[0].snapshotId);
+    assert.equal(statistics.total, 1); assert.equal(statistics.excludedVacancies, 1);
+    assert.deepEqual(statistics.ranking, [
+      { skill: 'Git', category: 'required', count: 1, delta: null },
+      { skill: 'SQL', category: 'required', count: 1, delta: null }
+    ]);
+    assert.equal(statistics.trends.length, 1);
+    assert.equal(statistics.source, 'vacancy-service');
     assert.equal(new Set(snapshots.map(value => value.snapshotId)).size, 1);
     for (const [index, document] of snapshots.entries()) {
       assert.equal(document.vacancies.length, 2);
       assert.equal(document.vacancies[0].direction, ['analyst', 'csharp', 'qa'][index]);
       assert.equal(document.vacancies[0].region, 'Москва'); assert.equal(document.vacancies[0].remote, true);
       assert.equal(document.vacancies[0].structureRecognized, true);
-      assert.deepEqual(document.vacancies[0].required, ['sql']); assert.deepEqual(document.vacancies[0].desired, ['git']);
+      assert.deepEqual(document.vacancies[0].required, ['git', 'sql']); assert.deepEqual(document.vacancies[0].desired, []);
+      assert.equal(document.classifierVersion, 'hh-key-skills-v1'); assert.equal(document.catalogVersion, 2);
       assert.deepEqual(document.vacancies[0].mentioned, []);
       assert.equal(document.vacancies[1].structureRecognized, false);
       assert.ok(!JSON.stringify(document).includes('PRIVATE TEST'));
     }
     const metadata = (await compose('exec', '-T', 'test-db', 'psql', '-U', 'postgres', '-d', 'vacancy_pipeline_test', '-At', '-c',
       "SELECT payload->>'catalogVersion', payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' LIMIT 1")).stdout.trim();
-    assert.equal(metadata, '2|rules-v1');
+    assert.equal(metadata, '2|hh-key-skills-v1');
     const key = { snapshot: snapshots[0].snapshotId, direction: 'analyst', vacancyId: '123' };
     const resolved = await resolve(key); assert.equal(resolved.status, 200);
     const mapping = await resolved.json();
-    assert.deepEqual(mapping.skills.map(({ code, category }) => [code, category]), [['git', 'desired'], ['sql', 'required']]);
+    assert.deepEqual(mapping.skills.map(({ code, category }) => [code, category]), [['git', 'required'], ['sql', 'required']]);
     const links = await sql('test-db', 'vacancy_pipeline_test', "SELECT json_agg(json_build_object('id',vs.skill_id,'category',vs.category) ORDER BY vs.skill_id)::text FROM vacancy.vacancy_skills vs JOIN vacancy.vacancies v ON vs.vacancy_id=v.id JOIN vacancy.vacancy_snapshots s ON s.id=v.snapshot_id WHERE v.external_id='123' AND s.direction='analyst'");
     assert.deepEqual(JSON.parse(links), mapping.skills.map(({ id, category }) => ({ id, category })).sort((a,b) => a.id-b.id));
     const counts = async () => [
       await sql('test-db', 'vacancy_pipeline_test', 'SELECT (SELECT count(*) FROM vacancy.vacancies),(SELECT count(*) FROM vacancy.vacancy_skills)'),
       await sql('test-skill-db', 'skill_pipeline_test', 'SELECT (SELECT count(*) FROM skill.vacancy_ingestions),(SELECT count(*) FROM skill.unrecognized_terms),(SELECT count(*) FROM skill.unrecognized_occurrences),(SELECT count(*) FROM skill.skills)')
     ];
-    // Unknown candidates include the raw HH tag and the unresolved connector from "SQL или Git".
-    // Neither candidate is automatically promoted to a canonical skill.
+    // Only the unknown structured tag enters the accumulator; prose is not classified.
     assert.deepEqual(JSON.parse(await sql('test-skill-db', 'skill_pipeline_test',
       'SELECT json_agg(normalized ORDER BY normalized)::text FROM skill.unrecognized_terms')),
-      ['NEW TECHNOLOGY', 'ИЛИ']);
-    assert.deepEqual(await counts(), ['6|12', '6|2|6|18']);
+      ['NEW TECHNOLOGY']);
+    assert.deepEqual(await counts(), ['6|12', '6|1|3|18']);
     // Both consumers can restart and replay the same partitions independently.
     await compose('stop', 'vacancy-service', 'skill-service');
     for (const group of ['vacancy-storage-service', 'skill-vacancy-ingestion'])
@@ -167,7 +186,7 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       assert.ok(replayed, group + ' caught up after replay');
     }
     assert.deepEqual(await Promise.all(['analyst', 'csharp', 'qa'].map(snapshot)), snapshots);
-    assert.deepEqual(await counts(), ['6|12', '6|2|6|18']);
+    assert.deepEqual(await counts(), ['6|12', '6|1|3|18']);
     assert.deepEqual(await (await resolve(key)).json(), mapping);
   } catch (error) {
     if (created) {

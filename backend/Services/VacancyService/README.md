@@ -16,24 +16,27 @@ HTTP-контракт совместим с `HttpVacancySource` RecommendationSe
 рекомендаций уже нормализует коды, названия и синонимы через каталог SkillService.
 Прямой зависимости от проектов или таблиц SkillService у VacancyService нет.
 
-VacancyProcessingService классифицирует требования правилами `rules-v1`, используя
-названия и синонимы из HTTP-справочника SkillService. Явные распознанные требования
-передаются как канонические коды в `required`, `desired`, `mentioned`.
-HH `key_skills` сами по себе не считаются обязательными требованиями. Сложные и
-неразобранные случаи имеют `structureRecognized: false` и исключаются из охвата.
-Пустой план не означает отсутствие требований у работодателя.
+VacancyProcessingService использует `hh-key-skills-v1`: сопоставляет отдельный
+список HH `key_skills` с HTTP-справочником SkillService. Канонические коды
+передаются в `required` как набор для расчёта; `desired` и `mentioned` пусты.
+Это не утверждение, что HH пометил их обязательными. Охват проверяет только
+соответствие списку ключевых навыков; текст описания не анализируется.
+Пустые, некорректные и не полностью сопоставленные списки сохраняются с
+`structureRecognized: false` и исключаются из расчётов. Неизвестные теги
+попадают в накопитель. Срез дополнительно содержит `classifierVersion` и
+`catalogVersion`, если они едины для всех его записей.
 Правила, ограничения и контракт для бэкенда — в
 [VacancyProcessingService/README.md](../VacancyProcessingService/README.md).
 
-Обычный `compose.yaml` сохраняет демонстрационный источник. Реальный источник
-включается отдельным Compose-файлом. При его ошибке подмены на Demo нет.
+Обычный `compose.yaml` включает реальный HTTP-источник и всю цепочку сбора.
+При его ошибке подмены на Demo нет. `compose.vacancies.yaml` — совместимость со старыми командами.
 
 ## Запуск
 
 Из корня репозитория:
 
 ```sh
-docker compose -f compose.yaml -f compose.vacancies.yaml up -d --build
+docker compose up -d --build
 ```
 
 - Сайт: http://127.0.0.1:8080.
@@ -51,17 +54,11 @@ docker compose -f compose.yaml -f compose.vacancies.yaml up -d --build
 Для фонового обновления задайте `VACANCY_SCHEDULED_COLLECTION=true` и
 пересоздайте коллектор. Интервал — **пять дней**; первый сбор выполняется сразу.
 
-Вернуть демонстрационный расчёт без удаления данных:
-
-```sh
-docker compose up -d recommendation-service skill-service
-```
-
-Дополнительные сервисы при этом остаются запущенными. Остановить их можно отдельно:
-
-```sh
-docker compose -f compose.yaml -f compose.vacancies.yaml stop vacancy-collector-service vacancy-processing-service vacancy-service kafka
-```
+До первого успешного сбора сайт показывает недоступность данных. При `403` от HH
+коллектор отвечает `503` с предложением проверить доступ приложения и настройки
+`HH_USER_AGENT` / `HH_AUTHORIZATION`. Ключи указываются только в локальном `.env`.
+В `HH_AUTHORIZATION` записывается сам токен без префикса `Bearer` — его добавляет
+коллектор. После изменения настроек: `docker compose up -d vacancy-collector-service`.
 
 ## Завершённость и повторы
 
@@ -117,8 +114,58 @@ docker compose -f compose.yaml -f compose.vacancies.yaml stop vacancy-collector-
 Регион берётся из HH `area.name`; при отсутствии — `Не указан`.
 Неподходящие URL не выдаются как ссылки. Ответы имеют `Cache-Control: no-store`.
 
+`GET /vacancies/snapshots/history?direction=analyst&limit=3` возвращает до трёх
+завершённых срезов от нового к старому. Применяется тот же критерий завершённости,
+что и у latest; частичные срезы не выдаются. При отсутствии срезов возвращается
+`[]`, что MarketAnalyticsService показывает как ожидание данных.
+
 `GET /health/live` проверяет процесс, `/health/ready` — БД и новую схему.
 Готовность процесса не означает, что первый сбор уже завершён.
+
+## Ручные пометки вакансий
+
+На `/#/admin` раздел «Ручная проверка вакансий» использует реальную БД VacancyService.
+Через Gateway доступны только административные маршруты и Swagger; выдачи
+`/vacancies/snapshots/*` остаются внутренними для сервисов.
+
+| Метод | Путь через Gateway | Назначение |
+| --- | --- | --- |
+| GET | `/api/vacancies/admin/reviews` | Последние завершённые сборы, пометки и показатели качества |
+| PUT | `/api/vacancies/admin/reviews/{id}` | Сохранить две пометки с проверкой версии |
+| GET | `/api/vacancies/swagger/index.html` | Swagger в Development |
+
+Обе операции review требуют живую Bearer-сессию с ролью `Admin`. Проверка идёт
+через AuthService (`Auth__Address`), включая отзыв сессии. Без входа — `401`, без
+роли — `403`, при недоступном Auth — `503`; ID администратора берётся из сессии.
+
+GET принимает `query` (название или ID, до 120 символов), `direction`
+(`all/analyst/csharp/qa`), `status` (`all/review/excluded/unrecognized`), `page`
+и `pageSize` (1–100, по умолчанию 25). Неизвестные/повторные параметры — `400`.
+Выбирается последний полный сбор каждого направления; частичные и прежние сборы
+не смешиваются с ним. Одинаковые ID HH объединяются с перечнем направлений,
+поля вакансии берутся из самого свежего выбранного сбора. Для счётчиков учитываются
+направление и поиск, до фильтра пометок. `vacancies` — число уникальных вакансий,
+`unrecognized` — число с нераспознанной структурой. Их отношение показано в админке;
+исключение вручную не меняет результат автоматического распознавания.
+При отсутствии сборов возвращаются `snapshotCount: 0` и пустой список; при сбое — `503`.
+Тексты описаний, работодатель и цитаты не возвращаются.
+
+```json
+{ "needsReview": true, "excluded": false, "revision": 0 }
+```
+
+`needsReview` — отметка для разбора, сама не меняет расчёт. `excluded` исключает
+вакансию из плана, охвата, оснований, рейтинга и трендов. Пометки независимы,
+привязаны к ID HH и действуют во всех направлениях и срезах, включая новые сборы.
+Снятие исключения возвращает вакансию в расчёт только при распознанной структуре
+и известных навыках. В уже открытом плане нужно нажать «Пересчитать план».
+
+Обе булевы пометки обязательны; `revision` берётся из GET. Конкурирующее изменение
+возвращает `409`; интерфейс сохраняет черновик и предлагает явно обновить список.
+Повтор с актуальной revision и теми же значениями ничего не меняет. Неизвестный
+ID — `404`. Изменение и запись автора/времени/значений в `review_events` атомарны.
+Исходный payload закрытого среза не меняется: текущие исключения накладываются
+при чтении всех срезов. Kafka-повторы не перезаписывают решения администратора.
 
 ## Миграции и конфигурация
 
@@ -137,6 +184,9 @@ Domain сохранены; Application не ссылается на Infrastructu
 Исторический JSON не меняется. Повторное чтение неизменённого исходного события
 заполняет отсутствующие старые связи; завершённые выдачи не перезаписываются.
 Если старые события уже удалены Kafka retention, нужен новый сбор для новых срезов.
+Миграция 20261223170000 добавляет `vacancy.review_state` и `vacancy.review_events`.
+Она не изменяет существующие вакансии и другие схемы; до первой ручной правки
+обе пометки равны false, revision — 0. Откат с удалением истории не предусмотрен.
 
 ## Проверки
 
@@ -146,15 +196,18 @@ Domain сохранены; Application не ссылается на Infrastructu
 dotnet build backend/Services/VacancyService/VacancyService.Api/VacancyService.Api.csproj -c Release
 dotnet build backend/Services/VacancyService/tests/Integration/Integration.csproj -c Release
 dotnet build backend/Services/SkillService/tests/Ingestion/Ingestion.csproj -c Release
+dotnet build backend/Services/RecommendationService/RecommendationService.Api/RecommendationService.Api.csproj -c Release
+dotnet build backend/Services/MarketAnalyticsService/MarketAnalyticsService.Api/MarketAnalyticsService.Api.csproj -c Release
 node --test backend/Services/VacancyService/tests/snapshot.test.mjs
+node --test backend/Services/VacancyService/tests/reviews.test.mjs
 node --test backend/Services/VacancyService/tests/pipeline.test.mjs
 ```
 
-Первый набор поднимает отдельную временную PostgreSQL: миграции, исторические
+`snapshot.test.mjs` поднимает отдельную временную PostgreSQL: миграции, исторические
 строки, дубли, параллельная доставка, ранний маркер, смена среза, пустой результат,
 откат, HTTP/Swagger, перезапуск API и совместимость расчёта рекомендаций.
 
-Второй собирает образы и поднимает отдельный Compose-проект с настоящей Kafka,
+`pipeline.test.mjs` собирает образы и поднимает отдельный Compose-проект с настоящей Kafka,
 коллектором, обработчиком, SkillService и VacancyService с раздельными PostgreSQL.
 HH API заменён локальным тестовым HTTP-сервером. Проверяет три направления,
 задержку ID, связи с реальными ID навыков и повторную обработку обеими группами
@@ -163,3 +216,15 @@ Kafka после сброса offsets. Контейнеры и volumes тест�
 
 Результаты и числа проверок печатаются тестовыми командами; при ошибке сквозной
 тест выводит последние журналы сервисов перед удалением временного стенда.
+
+`reviews.test.mjs` поднимает отдельную PostgreSQL и реальные Vacancy,
+Recommendation и Market API. Проверяет права, фильтры, дедупликацию, конкуренцию,
+откат при сбое аудита, сохранность после перезапуска и влияние исключения на
+расчёты и историю. HTTP-границы Auth/Profile/каталога заменены тестовыми ответами.
+Браузерная проверка основной локальной сборки читает реальные данные и открывает
+форму без сохранения пометок настоящих вакансий:
+
+```sh
+cd frontend
+VACANCY_REVIEW_INTEGRATION=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test tests/vacancy-review.integration.spec.js
+```

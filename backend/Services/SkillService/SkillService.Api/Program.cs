@@ -104,8 +104,12 @@ app.Use(async (http, next) =>
     }
     catch (CatalogValidationException error)
     {
-        await Results.ValidationProblem(error.Errors, title: "Проверьте JSON-файл справочника.")
+        await Results.ValidationProblem(error.Errors, title: "Проверьте данные справочника.")
             .ExecuteAsync(http);
+    }
+    catch (UnrecognizedTermNotFoundException error)
+    {
+        await Results.Problem(statusCode: 404, title: error.Message).ExecuteAsync(http);
     }
     catch (CatalogConflictException error)
     {
@@ -134,6 +138,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken cancel
             SELECT EXISTS(SELECT 1 FROM skill.catalog_state WHERE id=1)
               AND to_regclass('skill.vacancy_ingestions') IS NOT NULL
               AND to_regclass('skill.unrecognized_occurrences') IS NOT NULL
+              AND to_regclass('skill.unrecognized_reviews') IS NOT NULL
             """, conn);
         return await command.ExecuteScalarAsync(cancellation) is true
             ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503);
@@ -165,6 +170,31 @@ skills.MapGet("/catalog", async (ICatalogRepository repository, CancellationToke
 
 var admin = skills.MapGroup("/admin")
     .RequireAuthorization("Admin");
+
+admin.MapGet("/unrecognized", async (HttpRequest request, string? query, string? status, string? direction,
+    int? page, int? pageSize, IUnrecognizedTermsRepository repository, CancellationToken cancellation) =>
+{
+    var allowed = new[] { "query", "status", "direction", "page", "pageSize" };
+    if (request.Query.Any(item => item.Value.Count != 1 || !allowed.Contains(item.Key)))
+        return Results.Problem(statusCode: 400, title: "Передайте только поддерживаемые фильтры без повторов.");
+    return Results.Ok(await repository.ListAsync(new(query ?? "", status ?? "pending", direction ?? "all",
+        page ?? 1, pageSize ?? 25), cancellation));
+}).Produces<UnrecognizedPage>().WithSummary("Накопитель: уникальные вакансии, статусы и поиск, по убыванию числа встреч.");
+
+admin.MapPost("/unrecognized/{id:long}/link", async (long id, LinkTermRequest request, ClaimsPrincipal user,
+    IUnrecognizedTermsRepository repository, CancellationToken cancellation) =>
+    Results.Ok(await repository.LinkAsync(id, request, Guid.Parse(user.FindFirstValue("sub")!), cancellation)))
+    .Produces<TermReviewResult>().WithSummary("Связать термин с навыком: атомарно добавить синоним и сохранить решение администратора.");
+
+admin.MapPost("/unrecognized/{id:long}/create", async (long id, CreateTermRequest request, ClaimsPrincipal user,
+    IUnrecognizedTermsRepository repository, CancellationToken cancellation) =>
+    Results.Ok(await repository.CreateAsync(id, request, Guid.Parse(user.FindFirstValue("sub")!), cancellation)))
+    .Produces<TermReviewResult>().WithSummary("Создать канонический навык из записи накопителя, сохранив исходное написание.");
+
+admin.MapPost("/unrecognized/{id:long}/reject", async (long id, RejectTermRequest request, ClaimsPrincipal user,
+    IUnrecognizedTermsRepository repository, CancellationToken cancellation) =>
+    Results.Ok(await repository.RejectAsync(id, request, Guid.Parse(user.FindFirstValue("sub")!), cancellation)))
+    .Produces<TermReviewResult>().WithSummary("Отклонить термин без изменения справочника; решение сохраняется при новых встречах.");
 
 admin.MapGet("/template", () =>
     Results.Json(CatalogImport.Example()))

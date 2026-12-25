@@ -60,13 +60,18 @@ export default function SkillNode({
       if (!button.current || !hint.current) return;
       const r = button.current.getBoundingClientRect(),
         h = hint.current.getBoundingClientRect();
-      const top =
-        r.bottom + h.height + 8 <= innerHeight
-          ? r.bottom + 8
-          : r.top - h.height - 8;
+      const gap = 8;
+      const below = Math.max(0, innerHeight - r.bottom - gap * 2);
+      const above = Math.max(0, r.top - gap * 2);
+      const naturalHeight = hint.current.scrollHeight + h.height - hint.current.clientHeight;
+      const useBelow = naturalHeight <= below || below >= above;
+      const maxHeight = useBelow ? below : above;
+      const top = useBelow ? r.bottom + gap : r.top - Math.min(naturalHeight, maxHeight) - gap;
       setPosition({
         left: Math.max(16, Math.min(r.left, innerWidth - h.width - 16)),
         top: Math.max(8, top),
+        maxHeight,
+        overflowY: "auto",
       });
     }
     function outside(event) {

@@ -28,6 +28,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddScoped<IVacancySkillsRepository, VacancySkillsRepository>();
+        services.AddScoped<IUnrecognizedTermsRepository, UnrecognizedTermsRepository>();
         if (configuration.GetValue("Kafka:Enabled", false))
             services.AddHostedService<VacancySkillsConsumer>();
 

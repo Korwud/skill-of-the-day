@@ -1,0 +1,285 @@
+{
+  "description": "Hand-written regression cases, paraphrased from observed language. Not an independent accuracy benchmark.",
+  "cases": [
+    {
+      "id": "development-and-teamwork",
+      "description": "Требования Знание C# и .NET\nПонимание ООП и паттернов проектирования\nОпыт работы с системами контроля версий\nУмение работать в команде и самостоятельно решать задачи\nУсловия Удалённая работа",
+      "required": [
+        "csharp",
+        "dotnet",
+        "oop",
+        "design-patterns",
+        "version-control",
+        "teamwork",
+        "independence"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "testing-context",
+      "description": "Требования: Опыт работы в роли тестировщика от 1 года на проектах автоматизированного и ручного тестирования\nОпыт написания автотестов на Java\nЗнание техник тест-дизайна и умение применять их на практике",
+      "required": [
+        "automated-testing",
+        "manual-testing",
+        "java",
+        "test-design"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "sql-subskills",
+      "description": "Требования: Знание SQL, сложных запросов, индексов и вложенных запросов",
+      "required": [
+        "sql",
+        "sql-indexes",
+        "sql-subqueries"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "analyst-language",
+      "description": "Наши ожидания:\nУмение собирать и оформлять требования и писать ТЗ\nЗнание SQL\nБудет плюсом:\nPostman",
+      "required": [
+        "requirements-analysis",
+        "technical-specifications",
+        "sql"
+      ],
+      "desired": [
+        "postman"
+      ],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "platform-and-storage",
+      "description": "Что мы ожидаем:\nОпыт веб-разработки на C#\nОпыт работы с базами данных и прочими хранилищами",
+      "required": [
+        "web-development",
+        "csharp",
+        "databases",
+        "data-storage"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "trace-diagnostics",
+      "description": "Требования:\nУверенная работа с тестовой документацией\nУмение читать логи и первично локализировать ошибку",
+      "required": [
+        "test-documentation",
+        "debugging"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "soft-skills-remain-requirements",
+      "description": "Требования:\nКоммуникативные навыки, умение работать в команде\nАналитический склад ума\nSQL",
+      "required": [
+        "communication",
+        "teamwork",
+        "analytical-thinking",
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "unknown-is-not-a-stopword",
+      "description": "Требования: SQL и HyperUnknown",
+      "required": [
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "unresolved-required-text"
+    },
+    {
+      "id": "unknown-russian-skill",
+      "description": "Требования: SQL и радиотехника",
+      "required": [
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "unresolved-required-text"
+    },
+    {
+      "id": "unknown-required-bullet",
+      "description": "Требования:\nSQL\nОпыт эксплуатации неизвестной платформы",
+      "required": [
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "unresolved-required-text"
+    },
+    {
+      "id": "alternatives-stay-unresolved",
+      "description": "Требования: SQL или Oracle",
+      "required": [
+        "sql",
+        "oracle"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "alternative-requirements"
+    },
+    {
+      "id": "mandatory-vs-desired",
+      "description": "Требования:\nSQL, желательно Git\nDocker",
+      "required": [
+        "sql",
+        "docker"
+      ],
+      "desired": [
+        "git"
+      ],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "responsibilities-are-not-required",
+      "description": "Обязанности:\nРабота с SQL и Docker\nТребования:\nЗнание Git",
+      "required": [
+        "git"
+      ],
+      "desired": [],
+      "mentioned": [
+        "sql",
+        "docker"
+      ],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "version-is-not-discarded",
+      "description": "Требования: .NET 8",
+      "required": [
+        "dotnet"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "unresolved-required-text"
+    },
+    {
+      "id": "negation-conflict",
+      "description": "Требования:\nSQL\nSQL не обязателен",
+      "required": [
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "conflicting-requirements"
+    },
+    {
+      "id": "education-with-skill",
+      "description": "Требования:\nВысшее техническое образование\nОпыт работы на аналогичной позиции от 3 лет\nЗнание SQL",
+      "required": [
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "education-does-not-hide-technology",
+      "description": "Требования:\nSQL\nВысшее образование и знание HyperUnknown",
+      "required": [
+        "sql"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "unresolved-required-text"
+    },
+    {
+      "id": "willingness-is-not-knowledge",
+      "description": "Требования:\nSQL\nГотовность изучать Kubernetes",
+      "required": [
+        "sql",
+        "kubernetes"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "unresolved-required-text"
+    },
+    {
+      "id": "dotted-abbreviation",
+      "description": "Требования:\nSQL\nЖелательно Python, Docker и т. д.",
+      "required": [
+        "sql"
+      ],
+      "desired": [
+        "python",
+        "docker"
+      ],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "explicit-heading-after-inline-heading",
+      "description": "Требования: SQL. Будет плюсом: Git\nDocker",
+      "required": [
+        "sql"
+      ],
+      "desired": [
+        "git",
+        "docker"
+      ],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "mobile-testing-not-architecture",
+      "description": "Требования: Опыт тестирования UI и мобильных приложений",
+      "required": [
+        "ui-testing",
+        "mobile-testing"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": true,
+      "issue": null
+    },
+    {
+      "id": "generic-qualities-are-not-professional-profile",
+      "description": "Требования: Ответственность и внимательность к деталям",
+      "required": [
+        "responsibility",
+        "attention-to-detail"
+      ],
+      "desired": [],
+      "mentioned": [],
+      "structureRecognized": false,
+      "issue": "no-explicit-professional-skills"
+    }
+  ]
+}

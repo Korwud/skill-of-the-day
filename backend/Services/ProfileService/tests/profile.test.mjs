@@ -58,6 +58,23 @@ test("Validation rejects unsupported values; deduplication and empty selections 
   } finally { await remove(client); }
 });
 
+test("All canonical skills are allowed independently of the selected direction", async () => {
+  const { client } = await account();
+  try {
+    const catalog = (await profile(client, { path: "/catalog" })).json;
+    assert.ok(catalog.skills.includes("Postman"));
+    assert.ok(!catalog.directions.analyst.includes("Postman"));
+    let saved = (await profile(client, { method: "PUT", body: { ...settings, skills: ["Postman"] } })).json;
+    assert.deepEqual(saved.skills, ["Postman"]);
+    saved = (await profile(client, { method: "PUT", body: { ...settings, direction: "qa", skills: saved.skills, version: saved.version } })).json;
+    saved = (await profile(client, { method: "PUT", body: { ...settings, skills: saved.skills, version: saved.version } })).json;
+    assert.deepEqual(saved.skills, ["Postman"]);
+    assert.deepEqual((await profile(client)).json, saved);
+    await profile(client, { method: "PUT", body: { ...settings, skills: ["Not a canonical skill"], version: saved.version }, expected: 400 });
+    assert.deepEqual((await profile(client)).json, saved);
+  } finally { await remove(client); }
+});
+
 test("Concurrent writes conflict instead of silently overwriting settings; reset allows a fresh profile", async () => {
   const { client } = await account();
   try {

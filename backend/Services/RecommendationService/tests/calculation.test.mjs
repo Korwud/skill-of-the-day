@@ -110,6 +110,36 @@ test("Skill codes and aliases normalize to canonical names; unknown required ski
   assert.equal(result.basics.find(metric => metric.skill === "SQL").gain, 1);
 });
 
+test("Vacancy skills remain learnable and relevant outside their curated catalogue directions", async () => {
+  profile.skills = ["Postman"];
+  assert.deepEqual(catalog.skills.find(skill => skill.code === "postman").directions, ["qa"]);
+  snapshot.vacancies = [
+    { ...snapshot.vacancies[0], id: "learned", required: ["postman"] },
+    { ...snapshot.vacancies[0], id: "next", required: ["postman", "python"] },
+  ];
+  let result = await plan();
+  assert.equal(result.noSkills, false);
+  assert.equal(result.covered, 1);
+  assert.deepEqual(result.steps.flatMap(step => step.skills), ["Python"]);
+  assert.equal(result.steps[0].gain, 1);
+  assert.ok(!result.basicSkills.includes("Postman"), "another direction's basic flag must not leak");
+  assert.equal((await plan("?layer=1")).noSkills, false);
+  profile.skills.push("Python");
+  result = await plan();
+  assert.equal(result.covered, 2);
+  assert.deepEqual(result.steps, []);
+  // An unrelated learned skill and excluded/wrong-scope vacancies must not
+  // make a beginner in this direction appear experienced.
+  profile.skills = ["C#"];
+  snapshot.vacancies.push(
+    { ...snapshot.vacancies[0], id: "excluded-csharp", required: ["csharp"], excluded: true },
+    { ...snapshot.vacancies[0], id: "elsewhere-csharp", direction: "csharp", required: ["csharp"] },
+  );
+  result = await plan();
+  assert.equal(result.noSkills, true);
+  assert.equal(result.covered, 0);
+});
+
 test("Joint steps expose each skill's matching evidence and support a partial five-skill bundle", async () => {
   const extra = Array.from({ length: 6 }, (_, index) => ({ code: "extra-" + index, name: "Extra " + index, synonyms: [], directions: ["analyst"], basicFor: [] }));
   catalog.skills.push(...extra);

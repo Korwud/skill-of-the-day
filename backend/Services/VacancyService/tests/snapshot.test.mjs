@@ -76,6 +76,19 @@ test('An API process restart preserves the snapshot exactly', async () => {
   await stop(); await start();
   assert.deepEqual(await fetch(base + '/vacancies/snapshots/latest?direction=analyst').then(response => response.json()), previous);
 });
+test('History contains only completed snapshots, newest first, and validates its limit', async () => {
+  const latest = await fetch(base + '/vacancies/snapshots/latest?direction=analyst').then(r => r.json());
+  const response = await fetch(base + '/vacancies/snapshots/history?direction=analyst&limit=3');
+  assert.equal(response.status, 200);
+  const history = await response.json();
+  assert.deepEqual(history[0], latest); assert.ok(history.length > 0 && history.length <= 3);
+  assert.deepEqual(history.map(value => value.collectedAt), history.map(value => value.collectedAt).sort().reverse());
+  assert.ok(history.every(snapshot => snapshot.vacancies.every(job => !('description' in job))));
+  const missing = await fetch(base + '/vacancies/snapshots/history?direction=csharp').then(r => r.json());
+  assert.deepEqual(missing, []);
+  for (const query of ['?direction=analyst&limit=0', '?direction=analyst&limit=4', '?direction=bad', '?direction=analyst&limit=1&limit=2', '?direction=analyst&limit=invalid'])
+    assert.equal((await fetch(base + '/vacancies/snapshots/history' + query)).status, 400, query);
+});
 test('Swagger documents the snapshot route and health is separate', async () => {
   const document = await fetch(base + '/vacancies/openapi/v1.json').then(response => response.json());
   assert.ok(document.paths['/vacancies/snapshots/latest']); assert.ok(!document.paths['/health/ready']);

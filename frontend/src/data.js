@@ -94,7 +94,7 @@ export const demoProfile = {
   skills: ["Анализ требований", "Моделирование данных", "UML"],
 };
 export const requirementTypes = {
-  required: "Обязательный",
+  required: "Ключевой",
   desired: "Желательный",
   mentioned: "Упомянутый",
 };
@@ -200,7 +200,7 @@ export const basisJobs = (jobs, skills, skill) =>
 export const countLabel = (category) =>
   category === "mentioned"
     ? "Вакансий с упоминанием"
-    : "Вакансий с требованием";
+    : "Вакансий с навыком";
 export function layers(jobs, skills) {
   const counts = new Map();
   for (const job of jobs) {

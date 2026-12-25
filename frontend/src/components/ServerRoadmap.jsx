@@ -35,7 +35,11 @@ export default function ServerRoadmap({ profile, update, reloadProfile }) {
   function retry() { manual.current = true; setRevision(value => value + 1); }
   if (!result || loadedScope.current !== scope) return <section className="container page dashboard">
     <h1>Ваш roadmap</h1>
-    {error ? <><p className="notice" role="alert">{error.message}</p><button className="button" onClick={error.status === 409 ? reloadProfile : retry}>{error.status === 409 ? "Загрузить актуальный профиль" : "Повторить расчёт"}</button></> : <p role="status">Загружаем персональный план…</p>}
+    {error ? <><p className="notice" role="alert">{error.message}</p>
+      {error.status === 503 && <p>План появится, когда будет доступен завершённый сбор вакансий. Ваш профиль и изученные навыки сохранены.</p>}
+      <button className="button" onClick={error.status === 409 ? reloadProfile : retry}>{error.status === 409 ? "Загрузить актуальный профиль" : "Повторить расчёт"}</button>
+      <a href="#/profile" className="button secondary">Настроить профиль</a>
+    </> : <p role="status">Загружаем персональный план…</p>}
   </section>;
   return <Dashboard profile={profile} update={update} result={result} processing={loading}
     blocked={loading || !!error} error={error} recalculate={retry} chooseLayer={setLayer} reloadProfile={reloadProfile} />;

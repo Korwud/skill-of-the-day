@@ -107,7 +107,7 @@ await using (var sql = await db.OpenConnectionAsync())
     Check(await sql.ExecuteScalarAsync<int>("SELECT count(*) FROM vacancy.vacancy_snapshots WHERE external_id=@Id", new { Id = rolledBackId }) == 0,
         "rollback leaves no orphan snapshot");
 
-// Persist a mixed fixture for API tests. Recognized rows model the future classifier's explicit output.
+// Persist a mixed fixture for API tests, including the classifier's excluded state.
 date = date.AddDays(1); var apiId = Guid.NewGuid();
 var recognized = Job(apiId, "recognized"); recognized.StructureRecognized = true; recognized.Required = ["SQL"];
 var unrecognized = Job(apiId, "unrecognized"); unrecognized.Url = "javascript:alert(1)";
@@ -151,7 +151,7 @@ foreach (var message in messages.AsEnumerable().Reverse())
 }
 var collected = (await repository.LatestAsync("analyst", token))!;
 Check(collected.SnapshotId == messages[0].Snapshot.ToString() && collected.Vacancies[0] is { Region: "Москва", Remote: true, StructureRecognized: true } &&
-    collected.Vacancies[0].Required.SequenceEqual(["sql"]) && collected.Vacancies[0].Desired.SequenceEqual(["git"]),
+    collected.Vacancies[0].Required.SequenceEqual(["git", "sql"]) && collected.Vacancies[0].Desired.Length == 0,
     "collector to processor to storage preserves direction, region, remote flag and completion across reversed delivery");
 var classifiedSnapshot = JsonSerializer.Deserialize<RecommendationService.Domain.VacancySnapshot>(
     JsonSerializer.Serialize(collected, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
@@ -160,9 +160,32 @@ Check(classifiedPlan.Total == 1 && classifiedPlan.Covered == 0 && classifiedPlan
     classifiedPlan.Steps[0].Metrics[0].BasisIds.SequenceEqual(["123"]),
     "actual classification output drives roadmap gain and its matching evidence");
 await using (var sql = await db.OpenConnectionAsync())
-    Check(await sql.ExecuteScalarAsync<string>("SELECT payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' AND payload IS NOT NULL LIMIT 1") == "rules-v1",
+    Check(await sql.ExecuteScalarAsync<string>("SELECT payload->>'classifierVersion' FROM vacancy.vacancies WHERE external_id='123' AND payload IS NOT NULL LIMIT 1") == VacancyProcessingService.Domain.Classification.KeySkillClassifier.Version,
         "classification metadata survives storage without becoming public vacancy text");
 await Reject<ArgumentException>(() => Task.Run(() => processor.Process(new ProcessingRaw { Type = "bad" })), "invalid stream contracts fail explicitly");
+// Review flags are separate from immutable messages: Kafka replay and a new
+// collection cannot clear an administrator's decision for the same HH ID.
+date = DateTimeOffset.UtcNow;
+var reviewRepository = new VacancyReviewRepository(db);
+var reviewMessage = Job(Guid.NewGuid(), "review-persist");
+await manager.ProcessVacancy(reviewMessage, token);
+var actor = Guid.NewGuid();
+var review = await reviewRepository.SaveAsync("review-persist", new(true, true, 0), actor, token);
+await manager.ProcessVacancy(reviewMessage, token);
+Check((await reviewRepository.ListAsync(new(Query: "review-persist"), token)).Items.Length == 0,
+    "incomplete snapshots remain absent from the review list");
+date = date.AddHours(1);
+var newReviewMessage = Job(Guid.NewGuid(), "review-persist");
+await manager.ProcessVacancy(newReviewMessage, token);
+await manager.ProcessVacancy(Done(newReviewMessage.Snapshot, 1), token);
+Check((await repository.LatestAsync("analyst", token))!.Vacancies.Single().Excluded,
+    "a new collection preserves the same HH vacancy's exclusion");
+var reviewedItem = (await reviewRepository.ListAsync(new(Query: "review-persist"), token)).Items.Single();
+Check(reviewedItem.NeedsReview && reviewedItem.Revision == review.Revision,
+    "Kafka replay and new snapshots preserve the manual-review flag and revision");
+await reviewRepository.SaveAsync("review-persist", new(false, false, review.Revision), actor, token);
+Check(!(await repository.LatestAsync("analyst", token))!.Vacancies.Single().Excluded,
+    "removing manual exclusion restores eligibility without rewriting the snapshot");
 // Keep the recognized fixture latest for the HTTP assertions.
 date = DateTimeOffset.UtcNow.AddDays(1); var final = Guid.NewGuid();
 recognized.Snapshot = final; recognized.CollectedAt = date; unrecognized.Snapshot = final; unrecognized.CollectedAt = date;
