@@ -31,6 +31,7 @@ public class DirectionService(IDirectionClient client, IDirectionRepository repo
             }
         }
         
+        if (result.Count == 0) throw new InvalidDataException("HH returned an empty role dictionary.");
         await repository.AddDirections(result, cancellationToken);
     }
     

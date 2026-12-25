@@ -7,6 +7,7 @@ using MarketAnalyticsService.Infrastructure.Repositories;
 using FluentMigrator.Runner;
 using Npgsql;
 using MarketAnalyticsService.Infrastructure.Migrations;
+using MarketAnalyticsService.Infrastructure.Initialization;
 
 namespace MarketAnalyticsService.Infrastructure.Configurations;
 
@@ -28,6 +29,14 @@ public static class DependencyInjection
         
         services.AddScoped<IDirectionRepository, DirectionRepository>();
         services.AddScoped<IRegionRepository, RegionRepository>();
+
+        services.AddOptions<DictionaryBootstrapOptions>()
+            .Bind(configuration.GetSection("MarketAnalytics:Dictionaries"))
+            .Validate(options => options.RetryDelaySeconds is >= 1 and <= 3600,
+                "Dictionary retry delay must be between 1 and 3600 seconds.")
+            .ValidateOnStart();
+        services.AddSingleton<DictionaryInitializer>();
+        services.AddHostedService<DictionaryBootstrapService>();
 
         return services;
     }
