@@ -54,6 +54,7 @@ test('Dictionary container migrates, syncs HH dictionaries atomically, survives 
     const password = randomUUID();
     market.image = 'skill-day-market-analytics-service:test';
     market.environment = { ASPNETCORE_ENVIRONMENT: 'Development', MarketAnalytics__AutoMigrate: 'true',
+      MarketAnalytics__Dictionaries__Enabled: 'false',
       ConnectionStrings__DefaultConnection: 'Host=test-db;Database=dictionary_test;Username=postgres',
       Database__Password: password, Hh__BaseUrl: `http://host.docker.internal:${source.address().port}/`, Hh__UserAgent: 'dictionary-integration-test/1.0',
       Skills__Address: `http://host.docker.internal:${source.address().port}/`, Vacancies__Address: `http://host.docker.internal:${source.address().port}/` };

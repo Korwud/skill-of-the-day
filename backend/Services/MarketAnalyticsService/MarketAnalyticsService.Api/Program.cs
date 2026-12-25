@@ -8,6 +8,7 @@ using MarketAnalyticsService.Infrastructure.Configurations;
 using MarketAnalyticsService.Application.Services;
 using Npgsql;
 using MarketAnalyticsService.Domain;
+using MarketAnalyticsService.Infrastructure.Initialization;
 
 if (args.Contains("--healthcheck"))
 {
@@ -93,6 +94,12 @@ app.Use(async (http, next) =>
     }
 });
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health/dictionaries", async (DictionaryInitializer initializer, CancellationToken cancellation) =>
+{
+    var status = await initializer.StatusAsync(cancellation);
+    return Results.Json(new { status = status.Ready ? "ready" : "pending", status.Regions, status.Directions, status.RegionHierarchyReady },
+        statusCode: status.Ready ? 200 : 503);
+}).WithSummary("Готовность и количество записей справочников HH.");
 app.MapGet("/market/regions", async (HttpRequest request, IRegionRepository repository, CancellationToken cancellation) =>
     request.Query.Count > 0 ? Results.Problem(statusCode: 400, title: "Справочник регионов не принимает параметры.") :
     Results.Ok(await repository.CatalogAsync(cancellation))).WithSummary("Полный справочник HH: ID, страна, область и город.");
@@ -105,6 +112,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource database, CancellationToken 
     await using var connection = await database.OpenConnectionAsync(cancellation);
     await using var command = new NpgsqlCommand("""
         SELECT to_regclass('dictionary.regions') IS NOT NULL AND to_regclass('dictionary.directions') IS NOT NULL
+            AND to_regclass('dictionary.region_catalog_state') IS NOT NULL
         """, connection);
     return await command.ExecuteScalarAsync(cancellation) is true
         ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503);

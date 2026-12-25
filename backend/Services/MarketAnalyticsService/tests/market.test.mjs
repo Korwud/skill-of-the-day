@@ -50,6 +50,7 @@ before(async () => {
   const upstream = `http://127.0.0.1:${source.address().port}/`;
   service = spawn('dotnet', ['backend/Services/MarketAnalyticsService/MarketAnalyticsService.Api/bin/Release/net10.0/MarketAnalyticsService.Api.dll', '--urls', base], {
     cwd: root, env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', MarketAnalytics__AutoMigrate: 'false',
+      MarketAnalytics__Dictionaries__Enabled: 'false',
       ConnectionStrings__DefaultConnection: 'Host=127.0.0.1;Database=unused;Username=unused',
       Vacancies__Address: upstream, Skills__Address: upstream, Logging__LogLevel__Default: 'Warning' }, stdio: ['ignore', 'pipe', 'pipe']
   });

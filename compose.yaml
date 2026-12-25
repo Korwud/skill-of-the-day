@@ -181,6 +181,8 @@ services:
       ConnectionStrings__DefaultConnection: Host=auth-db;Database=skill_day_auth;Username=auth
       Database__Password: ${AUTH_DB_PASSWORD:-local-development-only}
       MarketAnalytics__AutoMigrate: "true"
+      MarketAnalytics__Dictionaries__Enabled: "true"
+      MarketAnalytics__Dictionaries__RetryDelaySeconds: "60"
       Vacancies__Address: http://vacancy-service:8080/
       Skills__Address: http://skill-service:8080/
       Hh__UserAgent: ${HH_USER_AGENT:-skill-of-the-day/1.0}
