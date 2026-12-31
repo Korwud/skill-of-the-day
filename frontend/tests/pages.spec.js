@@ -281,7 +281,7 @@ test("Deficit selection recalculates both views and evidence; tabs remain next t
   await expect(page.getByRole("dialog")).toContainText("24 из 46");
   await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Таблица", exact: true }).click();
-  const rows = page.locator(".plan-table-row");
+  const rows = page.locator(".plan-table-row[data-kind=recommendation]");
   for (const [i, value] of ["+24", "+14", "+8"].entries())
     await expect(rows.nth(i)).toContainText(value);
   const placement = await page.evaluate(() => ({
@@ -289,7 +289,7 @@ test("Deficit selection recalculates both views and evidence; tabs remain next t
     tabs: document.querySelector("[role=tablist]").getBoundingClientRect().top,
     data: document.querySelector("#plan-view").getBoundingClientRect().top,
     legend: document
-      .querySelector(".requirement-legend")
+      .querySelector(".journey-method")
       .getBoundingClientRect().bottom,
   }));
   expect(placement.filter).toBeLessThan(placement.tabs);
@@ -316,6 +316,7 @@ test("A disappeared layer resets to All and stays there when the layer reappears
   await expect(page.getByRole("dialog").getByLabel("Отметить навык изученным")).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Все · 120", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".journey-learned summary").click();
   await page.getByRole("button", { name: "Снять отметку SQL", exact: true }).click();
   await expect(page.getByRole("button", { name: "Слой 4 · 2", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Все · 120", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -358,30 +359,29 @@ test("Level filters landing statistics, market and saved profile; mentioned coun
   );
 });
 
-test("Twenty skills remain name-only and fit a bounded responsive graph", async ({
-  page,
-}) => {
+test("Long routes reveal steps progressively and keep the same sequence in both views", async ({ page }) => {
   const stressSkills = Array.from({ length: 20 }, (_, i) => "Навык " + (i + 1));
   serverProfiles.get(page).jobs = stressSkills.map((_, i) => ({ id: "stress-" + i, title: "Тестовая вакансия", region: "Москва", remote: false,
     level: "junior", required: [...basicSkills.analyst, ...stressSkills.slice(0, i + 1)], desired: [], mentioned: [], url: null }));
   await partialProfile(page);
   await page.goto("/#/plan");
-  await expect(page.locator(".roadmap-step")).toHaveCount(20);
+  await expect(page.locator(".roadmap-step")).toHaveCount(8);
+  const showMore = page.getByRole("button", { name: /Показать ещё/ });
+  await showMore.click();
+  await expect(page.locator(".roadmap-step")).toHaveCount(16);
+  await showMore.click();
+  await expect(page.locator(".roadmap-step")).toHaveCount(21);
+  await expect(showMore).toHaveCount(0);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await fits(page);
-    if (width < 760) {
-      const dimensions = await page.locator(".compact-map").evaluate((el) => ({
-        content: el.scrollHeight,
-        visible: el.clientHeight,
-      }));
-      expect(dimensions.content).toBeGreaterThan(dimensions.visible);
-    }
-    const box = await page.locator(".compact-map").boundingBox();
-    expect(box.height).toBeLessThanOrEqual(width < 760 ? 560 : 640);
-    await expect(page.locator(".roadmap-step .skill-node").last()).toHaveText(
-      "Навык 20",
-    );
+    await expect(page.locator(".roadmap-step .skill-node").last()).toHaveText("Навык 20");
+    await expect(page.locator(".roadmap-step .skill-node").last()).not.toContainText("+");
+    await page.getByRole("tab", { name: "Таблица", exact: true }).click();
+    await expect(page.locator(".plan-table-row")).toHaveCount(25);
+    await fits(page);
+    await page.getByRole("tab", { name: "Граф", exact: true }).click();
+    await expect(page.locator(".roadmap-step")).toHaveCount(21);
   }
 });
 
@@ -520,7 +520,7 @@ test("Zero state becomes a graphical roadmap through real skill selection and pe
   await expect(page.locator(".graph-plan")).toHaveCount(0);
   await page.getByLabel("Анализ требований", { exact: true }).click();
   await expect(page.locator(".graph-plan")).toBeVisible();
-  await expect(page.locator(".graph-basic-nodes .skill-node")).toHaveCount(4);
+  await expect(page.locator(".journey-step[data-kind=foundation] .skill-node")).toHaveCount(5);
   for (const skill of ["Моделирование данных", "UML"]) {
     await page.getByRole("button", { name: skill, exact: true }).click();
     await page
@@ -533,8 +533,8 @@ test("Zero state becomes a graphical roadmap through real skill selection and pe
   await expect(page.locator(".metrics").first()).toContainText(
     "Охват · 24 из 120",
   );
-  await expect(page.locator(".graph-basic-nodes .skill-node")).toHaveCount(2);
-  await page.locator(".roadmap-step .skill-node").first().hover();
+  await expect(page.locator(".journey-step[data-kind=foundation] .skill-node")).toHaveCount(5);
+  await page.getByRole("button", { name: "Git", exact: true }).hover();
   await expect(page.getByRole("tooltip")).toContainText("Вклад навыка: +24");
   await expect(page.locator(".layer-controls button")).toHaveCount(6);
   await page.reload();
@@ -546,10 +546,10 @@ test("Graph, table and selected skill share the same forecast; learned markers r
 }) => {
   await partialProfile(page);
   await page.goto("/#/plan");
-  await expect(page.locator(".roadmap-step")).toHaveCount(3);
-  const step = page.locator(".roadmap-step").first();
+  await expect(page.locator(".roadmap-step")).toHaveCount(4);
+  const step = page.locator(".roadmap-step[data-kind=recommendation]").first();
   await expect(step.locator(".skill-node")).toHaveText("Git");
-  await expect(step.locator(".roadmap-step-number")).toHaveText("Шаг 1");
+  await expect(step.locator(".roadmap-step-number")).toHaveText("Шаг 2");
   const opener = step.getByRole("button", { name: "Git", exact: true });
   await opener.hover();
   await expect(page.getByRole("tooltip")).toContainText("Вклад навыка: +24");
@@ -582,9 +582,9 @@ test("Graph, table and selected skill share the same forecast; learned markers r
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
   await page.getByRole("tab", { name: "Таблица", exact: true }).click();
-  await expect(page.locator(".plan-table-row")).toHaveCount(3);
+  await expect(page.locator(".plan-table-row")).toHaveCount(8);
   for (const [index, value] of ["+24", "+16", "+8"].entries())
-    await expect(page.locator(".plan-table-row").nth(index)).toContainText(
+    await expect(page.locator(".plan-table-row[data-kind=recommendation]").nth(index)).toContainText(
       value,
     );
   await page.getByRole("button", { name: "Git", exact: true }).click();
@@ -600,7 +600,7 @@ test("Graph, table and selected skill share the same forecast; learned markers r
       .first(),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".plan-table-row").first()).toContainText("BPMN");
+  await expect(page.locator(".plan-table-row.is-complete[data-kind=recommendation]")).toContainText("Git");
 });
 
 test("Manual recalculation uses the service and finishes without changing the forecast", async ({
@@ -626,7 +626,7 @@ test("Manual recalculation uses the service and finishes without changing the fo
     );
     await expect(page.locator(".plan-content")).toHaveAttribute("disabled", "");
     await expect(page.locator(".roadmap-step button").first()).toBeDisabled();
-    await expect(page.locator(".roadmap-step .skill-node").first()).toHaveText("Git");
+    await expect(page.getByRole("button", { name: "Git", exact: true })).toBeVisible();
   } finally {
     release();
     await serverRequest;
@@ -638,7 +638,7 @@ test("Manual recalculation uses the service and finishes without changing the fo
     "aria-busy",
     "false",
   );
-  await page.locator(".roadmap-step .skill-node").first().hover();
+  await page.getByRole("button", { name: "Git", exact: true }).hover();
   await expect(page.getByRole("tooltip")).toContainText("Вклад навыка: +24");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -673,7 +673,7 @@ test("Region settings support search and keyboard dismissal; an empty scope has 
     page.getByRole("heading", { name: "Вакансий нет" }),
   ).toBeVisible();
   await expect(page.locator(".layers")).toContainText("Слоёв нет");
-  await expect(page.locator(".basic-node")).toHaveCount(2);
+  await expect(page.locator(".journey-zero .zero-skill")).toHaveCount(2);
   await fits(page);
 });
 
@@ -1056,12 +1056,12 @@ test("Changing selection on the same page updates its draft; failed saves retain
 
 test("Learning progress reflects studied skills, including zero and saved changes", async ({ page }) => {
   await page.goto("/#/plan");
-  const progress = page.getByRole("progressbar", { name: /Изучение базовых навыков/ });
+  const progress = page.getByRole("progressbar", { name: /Изучение навыков плана/ });
   await expect(progress).toHaveAttribute("value", "0");
-  await expect(progress).toHaveAttribute("max", "5");
+  await expect(progress).toHaveAttribute("max", "8");
   await partialProfile(page); await page.goto("/#/plan");
   await expect(progress).toHaveAttribute("value", "3");
-  await expect(progress).toHaveAttribute("aria-valuetext", "3 из 5 · 60%");
+  await expect(progress).toHaveAttribute("aria-valuetext", "3 из 8 · 38%");
   await page.goto("/#/profile");
   await page.getByRole("tab", { name: "Навыки", exact: true }).click();
   const skills = page.getByRole("progressbar", { name: /Изучение навыков направления/ });
@@ -1072,7 +1072,7 @@ test("Learning progress reflects studied skills, including zero and saved change
   await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("сохранены на сервере");
   await page.goto("/#/plan");
-  await expect(progress).toHaveAttribute("aria-valuetext", "4 из 5 · 80%");
+  await expect(progress).toHaveAttribute("aria-valuetext", "4 из 8 · 50%");
 });
 
 test("Every roadmap skill is selectable in profile even outside its catalogue direction", async ({ page }) => {
@@ -1130,7 +1130,9 @@ test("Example steps share an axis and chart bar heights follow a common linear s
       const rect = node.getBoundingClientRect(); return rect.y + rect.height / 2;
     }));
     for (const center of line) expect(Math.abs(center - line[0])).toBeLessThan(1);
-    await page.goto("/#/market");
+    // Each viewport starts with the full market; otherwise the region selected
+    // below is intentionally restored on the next visit.
+    await page.goto("/#/market?direction=analyst&level=all&region=all&type=all");
     await expect(page.locator(".chart-bar")).toHaveCount(6);
     const bars = await page.locator(".chart-bar").evaluateAll(nodes => nodes.map(node => ({
       count: Number(node.dataset.count), height: node.getBoundingClientRect().height, bottom: node.getBoundingClientRect().bottom,
@@ -1321,6 +1323,9 @@ test('Completing a collection refreshes the catalogue shown in the admin page', 
   await page.goto('/#/admin');
   const panel = page.getByRole('region', { name: 'Обновление вакансий', exact: true });
   await expect(page.locator('.catalog-import')).toContainText('Версия: 1.');
+  // The initial collection request must establish its baseline before the
+  // simulated completion. Catalogue loading can finish earlier than status.
+  await expect(panel.getByText('Активного сбора нет', { exact: true })).toBeVisible();
   const updated = { ...catalogFixture, version: 2, skills: [...catalogFixture.skills,
     { code: 'hh-browser-auto', name: 'Auto-imported tool', synonyms: [], directions: ['qa'], basicFor: [] }] };
   await page.route('**/api/skills/catalog', route => route.fulfill({ json: updated }));
@@ -1329,4 +1334,380 @@ test('Completing a collection refreshes the catalogue shown in the admin page', 
   await panel.getByRole('button', { name: 'Обновить статус сбора', exact: true }).click();
   await expect(page.locator('.catalog-import')).toContainText('Версия: 2.');
   await expect(page.locator('.catalog-import')).toContainText('В справочнике: ' + updated.skills.length);
+});
+
+test("Unified route keeps foundations and recommendations in one graph and one accessible table", async ({ page }, testInfo) => {
+  await partialProfile(page, { skills: ["Анализ требований", "Моделирование данных", "UML"] });
+  await page.goto('/#/plan');
+  const workspace = page.getByRole('region', { name: 'Ваш маршрут изучения', exact: true });
+  await expect(workspace).toBeVisible();
+  await expect(workspace.locator('.graph-basics, .basics, .plan-aside')).toHaveCount(0);
+  await expect(workspace.locator('.roadmap-step')).toHaveCount(4);
+  const graphSkills = await workspace.locator('.skill-node').allTextContents();
+  expect(graphSkills).toContain('SQL'); expect(graphSkills).toContain('REST API'); expect(graphSkills).toContain('Git');
+  await expect(workspace.locator('.roadmap-step').first()).toContainText('Шаг 1');
+  await expect(workspace.locator('.roadmap-step').nth(1)).toContainText('Шаг 2');
+  await expect(workspace.locator('.journey-outcome').first()).toContainText('Охват после шага');
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.screenshot({ path: testInfo.outputPath('plan-desktop.png'), fullPage: true });
+  await workspace.screenshot({ path: testInfo.outputPath('route-desktop.png') });
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await fits(page);
+    await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
+    await expect(workspace.getByRole('table')).toHaveCount(1);
+    await expect(workspace.locator('.plan-table-row .skill-link')).toHaveText(graphSkills);
+    await expect(workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true })).toBeVisible();
+    await fits(page);
+    if (width === 1440) await page.screenshot({ path: testInfo.outputPath('plan-table-desktop.png'), fullPage: true });
+    if (width === 390) await page.screenshot({ path: testInfo.outputPath('plan-table-mobile.png'), fullPage: true });
+    await page.getByRole('tab', { name: 'Граф', exact: true }).click();
+    if (width === 390) {
+      await page.screenshot({ path: testInfo.outputPath('plan-mobile.png'), fullPage: true });
+      await workspace.screenshot({ path: testInfo.outputPath('route-mobile.png') });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await workspace.getByRole('button', { name: 'Git', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Прогноз шага 2');
+  await expect(page.getByRole('dialog').locator('.vacancy-example')).toHaveCount(24);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
+  await workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true }).click();
+  await expect(workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true })).toBeChecked();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
+  await expect(workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true })).toBeChecked();
+  await page.getByRole('tab', { name: 'Граф', exact: true }).click();
+  await workspace.getByRole('checkbox', { name: 'Изучен REST API', exact: true }).click();
+  await expect(workspace.getByRole('checkbox', { name: 'Изучен REST API', exact: true })).toBeChecked();
+  await expect(workspace.locator('.roadmap-step').first()).toHaveClass(/is-complete/);
+  await expect(workspace.locator('.roadmap-step').nth(1)).toContainText('Git');
+  await expect(workspace.locator('.roadmap-step').nth(1)).toContainText('Шаг 2');
+});
+
+test('Skill labels explain overlapping categories and learning stays visible with undo and reload', async ({ page }, testInfo) => {
+  await partialProfile(page); await page.goto('/#/plan');
+  const workspace = page.getByRole('region', { name: 'Ваш маршрут изучения', exact: true });
+  await expect(workspace.getByLabel('Обозначения навыков')).toContainText('Один навык может иметь обе метки');
+  const sql = workspace.locator('.journey-skill-item').filter({ has: page.getByRole('checkbox', { name: 'Изучен SQL', exact: true }) });
+  const git = workspace.locator('.journey-skill-item').filter({ has: page.getByRole('checkbox', { name: 'Изучен Git', exact: true }) });
+  await expect(sql.locator('.origin-basic')).toContainText('Базовый');
+  await expect(sql.locator('.origin-key')).toContainText('Ключевой');
+  await expect(git.locator('.origin-basic')).toHaveCount(0);
+  await expect(git.locator('.origin-key')).toContainText('Ключевой');
+  const names = await workspace.locator('.skill-node').allTextContents();
+  await sql.getByRole('checkbox').click();
+  await expect(page.locator('.journey-save-feedback')).toContainText('SQL — изучен');
+  await expect(sql.getByRole('checkbox')).toBeChecked();
+  await expect(sql.locator('.origin-studied')).toContainText('Изучен');
+  await expect(workspace.locator('.skill-node')).toHaveText(names);
+  await page.locator('.journey-save-feedback').getByRole('button', { name: 'Отменить', exact: true }).click();
+  await expect(sql.getByRole('checkbox')).not.toBeChecked();
+  await expect(workspace.getByRole('button', { name: 'SQL', exact: true })).toBeVisible();
+  await git.getByRole('checkbox').click();
+  await expect(page.locator('.journey-save-feedback')).toContainText('Git — изучен');
+  await expect(git.getByRole('checkbox')).toBeChecked();
+  await expect(git.locator('.origin-studied')).toContainText('Изучен');
+  await expect(workspace.locator('.roadmap-step').nth(1)).toHaveClass(/is-complete/);
+  await page.reload();
+  await expect(git.getByRole('checkbox')).toBeChecked();
+  await expect(workspace.locator('.roadmap-step').nth(1)).toContainText('Git');
+  await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
+  const row = workspace.getByRole('row').filter({ has: page.getByRole('checkbox', { name: 'Изучен Git', exact: true }) });
+  await expect(row).toHaveClass(/is-complete/);
+  await expect(row).toContainText('Уже учтён');
+  await expect(row.locator('.journey-table-gain')).toHaveCount(0);
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await row.getByRole('button', { name: 'Git', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Изученный навык', exact: true })).toContainText('Git');
+  await expect(page.getByRole('dialog').locator('.coverage-comparison')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await row.getByRole('checkbox').click();
+  await expect(row.getByRole('button', { name: 'Git', exact: true })).toBeVisible();
+  await expect(row.getByRole('checkbox')).not.toBeChecked();
+  await page.getByRole('tab', { name: 'Граф', exact: true }).click();
+  await sql.getByRole('checkbox').click();
+  await expect(sql.getByRole('checkbox')).toBeChecked();
+  await page.locator('.journey-save-feedback').getByRole('button', { name: 'Закрыть уведомление' }).click();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await workspace.screenshot({ path: testInfo.outputPath('completed-route-mobile.png') });
+  await fits(page);
+});
+
+test('Long skill names stay on one line on narrow screens and full names remain available', async ({ page }, testInfo) => {
+  const longNames = ['Моделирование интеграционных взаимодействий между информационными системами', 'SuperLongUnbrokenTechnologyIdentifierWithManyCharactersAndNoSpaces'];
+  serverProfiles.get(page).jobs = longNames.map((skill, i) => ({ id: 'long-' + i, title: 'Вакансия с длинным навыком', region: 'Москва', remote: false,
+    level: 'junior', required: [...basicSkills.analyst, ...longNames.slice(0, i + 1)], desired: [], mentioned: [], url: null }));
+  await partialProfile(page); await page.goto('/#/plan');
+  for (const width of [320, 360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const node = page.getByRole('button', { name: longNames[1], exact: true });
+    await expect(node).toBeVisible(); await expect(node).toHaveAttribute('title', longNames[1]);
+    await expect(node.locator('.skill-name-text')).toHaveCSS('white-space', 'nowrap');
+    const layout = await node.evaluate(element => {
+      const checkbox = element.parentElement.querySelector('input');
+      return { node: element.getBoundingClientRect().width, checkbox: checkbox.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
+    });
+    expect(layout.node).toBeGreaterThan(100); expect(layout.checkbox).toBeGreaterThanOrEqual(17); expect(layout.height).toBeLessThanOrEqual(56);
+    await fits(page);
+    if (width === 390) await page.getByRole('region', { name: 'Ваш маршрут изучения', exact: true }).screenshot({ path: testInfo.outputPath('long-names-mobile.png') });
+    await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
+    const tableName = page.getByRole('button', { name: longNames[1], exact: true });
+    await expect(tableName).toHaveAttribute('title', longNames[1]);
+    await expect(tableName.locator('.skill-name-text')).toHaveCSS('white-space', 'nowrap');
+    await fits(page);
+    await page.getByRole('tab', { name: 'Граф', exact: true }).click();
+  }
+  await page.getByRole('button', { name: longNames[1], exact: true }).hover();
+  await expect(page.getByRole('tooltip').locator('.tooltip-skill-name')).toHaveText(longNames[1]);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole('checkbox', { name: 'Изучен ' + longNames[1], exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Изучен ' + longNames[1], exact: true })).toBeChecked();
+  await page.getByRole('button', { name: longNames[1], exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Изученный навык', exact: true }).locator('.selected-skill-name')).toHaveText(longNames[1]);
+});
+
+test('A failed learned-state save leaves the node unfinished and shows no success notification', async ({ page }) => {
+  await partialProfile(page); await page.goto('/#/plan');
+  await page.route('**/api/profile/me', route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 503, json: { title: 'Сохранение временно недоступно.' } }) : route.fallback());
+  const checkbox = page.getByRole('checkbox', { name: 'Изучен SQL', exact: true });
+  await checkbox.click();
+  await expect(page.getByRole('alert')).toContainText('Сохранение временно недоступно');
+  await expect(checkbox).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'SQL', exact: true })).toBeVisible();
+  await expect(page.locator('.journey-save-feedback')).toHaveCount(0);
+});
+
+test('Plan filters preserve numbering and joint forecasts across graph and table without recalculation', async ({ page }, testInfo) => {
+  await partialProfile(page); await page.goto('/#/plan');
+  const workspace = page.getByRole('region', { name: 'Ваш маршрут изучения', exact: true });
+  const search = page.getByRole('searchbox', { name: 'Поиск навыка в плане', exact: true });
+  await expect(workspace.locator('.roadmap-step')).toHaveCount(4);
+  const outcome = await workspace.locator('.journey-outcome').first().innerText();
+  const requests = [];
+  page.on('request', request => { if (request.url().includes('/api/recommendations/')) requests.push(request.url()); });
+  await search.fill('  sql  ');
+  await expect(workspace.locator('.roadmap-step')).toHaveCount(1);
+  await expect(workspace.locator('.skill-node')).toHaveText(['SQL']);
+  await expect(workspace.locator('.roadmap-step')).toContainText('Шаг 1');
+  await expect(workspace.locator('.roadmap-step')).toContainText('Показана часть шага');
+  expect((await workspace.locator('.journey-outcome').innerText()).replace('полного ', '')).toEqual(outcome);
+  await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
+  await expect(workspace.locator('.plan-table-row .skill-link')).toHaveText(['SQL']);
+  await search.fill('gIt');
+  await expect(workspace.locator('.plan-table-row .table-order')).toHaveText(['02']);
+  await page.getByRole('tab', { name: 'Граф', exact: true }).click();
+  await expect(workspace.locator('.roadmap-step')).toContainText('Шаг 2');
+  await expect(workspace.locator('.next-step-label')).toHaveCount(0);
+  await workspace.getByRole('button', { name: 'Изученные', exact: true }).click();
+  await expect(workspace.getByRole('heading', { name: 'Навыки не найдены' })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Показать весь маршрут', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(workspace.locator('.roadmap-step')).toHaveCount(4);
+  await workspace.getByRole('button', { name: 'Изученные', exact: true }).click();
+  await expect(workspace.locator('.skill-node')).toHaveText(demoProfile.skills);
+  await expect(workspace.locator('.next-step-label')).toHaveCount(0);
+  await expect(workspace.locator('.journey-finish')).toHaveCount(0);
+  expect(requests).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await fits(page);
+  await workspace.screenshot({ path: testInfo.outputPath('filtered-route-mobile.png') });
+  await workspace.getByRole('button', { name: 'К изучению', exact: true }).click();
+  await expect(workspace.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true }).click();
+  await expect(workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true })).toHaveCount(0);
+  await workspace.getByRole('button', { name: 'Все', exact: true }).click();
+  await expect(workspace.getByRole('checkbox', { name: 'Изучен SQL', exact: true })).toBeChecked();
+});
+
+test('Profile puts selected skills first and pages large groups without losing choices or saved values', async ({ page }, testInfo) => {
+  const extras = Array.from({ length: 65 }, (_, i) => ({ code: 'tool-' + i, name: 'Инструмент ' + String(i).padStart(2, '0'),
+    synonyms: [], directions: ['analyst'], basicFor: [] }));
+  await page.route('**/api/skills/catalog', route => route.fulfill({ json: { ...catalogFixture, skills: [...catalogFixture.skills, ...extras] } }));
+  await partialProfile(page, { skills: [...demoProfile.skills, extras[64].name] });
+  await page.goto('/#/profile?tab=skills');
+  const group = page.getByRole('group', { name: 'Специализированные навыки', exact: true });
+  const chosen = group.getByRole('group', { name: 'Выбранные: специализированные навыки', exact: true });
+  const others = group.getByRole('group', { name: 'Остальные: специализированные навыки', exact: true });
+  await expect(chosen.getByRole('checkbox')).toHaveCount(1);
+  await expect(chosen.getByLabel(extras[64].name, { exact: true })).toBeChecked();
+  await expect(others.getByRole('checkbox')).toHaveCount(20);
+  await others.getByRole('button', { name: 'Показать ещё навыки (20)', exact: true }).click();
+  await expect(others.getByRole('checkbox')).toHaveCount(40);
+  await group.getByRole('searchbox').fill(extras[40].name);
+  await expect(others.getByRole('checkbox')).toHaveCount(1);
+  await others.getByLabel(extras[40].name, { exact: true }).click();
+  await expect(chosen.getByLabel(extras[40].name, { exact: true })).toBeChecked();
+  await expect(chosen.getByLabel(extras[40].name, { exact: true })).toBeFocused();
+  await group.getByRole('searchbox').fill('нет такого навыка');
+  await expect(group).toContainText('Навык не найден');
+  await group.getByRole('searchbox').fill('');
+  await expect(chosen.getByRole('checkbox')).toHaveCount(2);
+  await expect(others.getByRole('checkbox')).toHaveCount(20);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await fits(page);
+  await group.screenshot({ path: testInfo.outputPath('profile-skills-mobile.png') });
+  await page.getByRole('button', { name: 'Сохранить изменения', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('сохранены на сервере');
+  await page.reload();
+  await expect(chosen.getByLabel(extras[40].name, { exact: true })).toBeChecked();
+  await expect(chosen.getByLabel(extras[64].name, { exact: true })).toBeChecked();
+});
+
+test('Market filters survive reload, navigation and shared links; browser back restores the URL selection', async ({ page }) => {
+  await page.goto('/#/market');
+  await page.getByLabel('Направление', { exact: true }).selectOption('qa');
+  await selectRegion(page, 'Москва');
+  await page.getByLabel('Уровень', { exact: true }).selectOption('middle');
+  await page.getByLabel('Тип требования', { exact: true }).selectOption('desired');
+  await page.getByRole('searchbox', { name: 'Поиск навыка', exact: true }).fill('Postman');
+  await expect(page).toHaveURL(/(?:\?|&)q=Postman(?:&|$)/);
+  const shared = page.url();
+  const params = new URLSearchParams(new URL(shared).hash.split('?')[1]);
+  expect(Object.fromEntries(params)).toEqual({ direction: 'qa', level: 'middle', region: 'hh:1', type: 'desired', q: 'Postman' });
+  await page.reload();
+  await expect(page.getByLabel('Направление', { exact: true })).toHaveValue('qa');
+  await expect(page.getByRole('searchbox', { name: 'Поиск навыка', exact: true })).toHaveValue('Postman');
+  await page.getByRole('banner').locator('.brand').click();
+  await page.getByRole('navigation', { name: 'Главная навигация' }).getByRole('link', { name: 'Статистика', exact: true }).click();
+  await expect(page).toHaveURL(shared);
+  await page.evaluate(() => { location.hash = '/market?direction=csharp&level=senior&region=all&type=all'; });
+  await expect(page.getByLabel('Направление', { exact: true })).toHaveValue('csharp');
+  await page.goBack();
+  await expect(page.getByLabel('Направление', { exact: true })).toHaveValue('qa');
+  await expect(page.getByLabel('Уровень', { exact: true })).toHaveValue('middle');
+  await expect(page.getByLabel('Тип требования', { exact: true })).toHaveValue('desired');
+  await expect(page.locator('.region-picker summary')).toContainText('Москва');
+  await expect(page.getByRole('searchbox', { name: 'Поиск навыка', exact: true })).toHaveValue('Postman');
+  // Reload without remembered filters: the URL alone must restore the selection.
+  await page.evaluate(() => sessionStorage.removeItem('skill-day-market-filters'));
+  await page.reload();
+  await expect(page.getByLabel('Направление', { exact: true })).toHaveValue('qa');
+  await expect(page.getByLabel('Уровень', { exact: true })).toHaveValue('middle');
+  await expect(page.getByLabel('Тип требования', { exact: true })).toHaveValue('desired');
+  await expect(page.getByRole('searchbox', { name: 'Поиск навыка', exact: true })).toHaveValue('Postman');
+  await page.getByRole('button', { name: 'Сбросить фильтры статистики', exact: true }).click();
+  await expect(page.getByLabel('Направление', { exact: true })).toHaveValue('analyst');
+  await expect(page.getByLabel('Уровень', { exact: true })).toHaveValue('all');
+  await expect(page.getByRole('searchbox', { name: 'Поиск навыка', exact: true })).toHaveValue('');
+});
+
+test('Settings keep save and discard visible, preserve a failed draft and report success only after the server saves it', async ({ page }, testInfo) => {
+  await partialProfile(page); await page.goto('/#/profile?tab=skills');
+  await page.setViewportSize({ width: 320, height: 700 });
+  const bar = page.locator('.profile-save-bar');
+  const save = bar.getByRole('button', { name: 'Сохранить изменения', exact: true });
+  await expect(save).toBeDisabled();
+  const writes = [];
+  page.on('request', request => { if (request.method() === 'PUT' && request.url().endsWith('/api/profile/me')) writes.push(request); });
+  await page.getByLabel('SQL', { exact: true }).click();
+  await expect(bar).toContainText('Есть несохранённые изменения');
+  await expect(save).toBeInViewport();
+  await page.getByRole('tab', { name: 'Региональные настройки', exact: true }).click();
+  await page.getByRole('button', { name: 'Убрать Москва', exact: true }).click();
+  await page.getByRole('tab', { name: 'Учётная запись', exact: true }).click();
+  await expect(save).toBeInViewport();
+  await bar.getByRole('button', { name: 'Отменить изменения', exact: true }).click();
+  expect(writes).toHaveLength(0);
+  await page.getByRole('tab', { name: 'Региональные настройки', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Убрать Москва', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Навыки', exact: true }).click();
+  await expect(page.getByLabel('SQL', { exact: true })).not.toBeChecked();
+  await page.getByLabel('SQL', { exact: true }).click();
+  let unavailable = true;
+  await page.route('**/api/profile/me', route => unavailable && route.request().method() === 'PUT'
+    ? route.fulfill({ status: 503, json: { title: 'Не удалось сохранить настройки.' } }) : route.fallback());
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Не удалось сохранить');
+  await expect(page.getByLabel('SQL', { exact: true })).toBeChecked();
+  await expect(bar).toContainText('Есть несохранённые изменения');
+  unavailable = false;
+  await save.click();
+  await expect(bar.getByRole('status')).toContainText('сохранены на сервере. План пересчитается при открытии');
+  await expect(save).toBeDisabled();
+  await fits(page);
+  await bar.screenshot({ path: testInfo.outputPath('settings-save-mobile.png') });
+  await page.reload();
+  await expect(page.getByLabel('SQL', { exact: true })).toBeChecked();
+  await expect(save).toBeDisabled();
+});
+
+test('Evidence search covers every vacancy, pages long lists and never changes the displayed contribution', async ({ page }, testInfo) => {
+  await partialProfile(page);
+  serverProfiles.get(page).jobs = Array.from({ length: 63 }, (_, index) => ({
+    id: 'basis-' + index, title: index === 62 ? 'Редкая вакансия интеграций' : 'Аналитик ' + index,
+    required: index === 62 ? ['Git', 'SQL', 'REST API'] : ['Git', 'SQL'], desired: [], mentioned: [],
+  }));
+  await page.goto('/#/plan');
+  await page.getByRole('button', { name: 'Git', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Навык в вашем плане', exact: true });
+  await expect(dialog.locator('.vacancy-example')).toHaveCount(25);
+  await expect(dialog.getByRole('heading', { name: /Вакансии-основания.*63/ })).toBeVisible();
+  const contribution = await dialog.locator('.skill-classification').textContent();
+  const coverage = await dialog.getByRole('region', { name: 'Охват до и после' }).textContent();
+  await dialog.getByRole('button', { name: 'Показать ещё вакансии (25)', exact: true }).click();
+  await expect(dialog.locator('.vacancy-example')).toHaveCount(50);
+  const search = dialog.getByRole('searchbox', { name: 'Поиск вакансий-оснований', exact: true });
+  await search.fill('редкая');
+  await expect(dialog.locator('.vacancy-example')).toHaveCount(1);
+  await expect(dialog.locator('.vacancy-example')).toContainText('Редкая вакансия интеграций');
+  await search.fill('rest api');
+  await expect(dialog.locator('.vacancy-example')).toHaveCount(1);
+  await expect(dialog.locator('.skill-classification')).toHaveText(contribution);
+  await expect(dialog.getByRole('region', { name: 'Охват до и после' })).toHaveText(coverage);
+  await search.fill('невозможно найти');
+  await expect(dialog).toContainText('Вакансии по запросу не найдены');
+  await dialog.getByRole('button', { name: 'Сбросить поиск вакансий', exact: true }).click();
+  await expect(dialog.locator('.vacancy-example')).toHaveCount(25);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await search.fill('редкая');
+  await fits(page);
+  await dialog.screenshot({ path: testInfo.outputPath('evidence-search-mobile.png') });
+  await page.keyboard.press('Escape');
+  // Native search inputs clear their value on the first Escape; once empty,
+  // Escape cancels the enclosing dialog and restores focus to its opener.
+  await expect(search).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Git', exact: true })).toBeFocused();
+  await page.locator('.journey-learned summary').click();
+  await page.getByRole('searchbox', { name: 'Поиск изученного навыка', exact: true }).fill('Нет такого навыка');
+  await expect(page.locator('.journey-learned')).toContainText('Изученный навык не найден');
+});
+
+test('Admin navigation is discoverable and the mobile menu dismisses with Escape or outside click', async ({ page }) => {
+  await partialProfile(page);
+  for (const width of [1440, 900, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole('navigation', { name: 'Главная навигация' }).getByRole('link', { name: 'Админка', exact: true })).toBeVisible();
+    await fits(page);
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  const menu = page.getByRole('button', { name: 'Меню', exact: true });
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.getByRole('main').click({ position: { x: 8, y: 8 } });
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await menu.click();
+  await page.getByRole('navigation', { name: 'Главная навигация' }).getByRole('link', { name: 'Админка', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Контроль качества данных', exact: true })).toBeVisible();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('Ordinary users do not see admin links and direct navigation stays restricted', async ({ page }) => {
+  await page.route('**/api/auth/refresh', route => route.fulfill({ status: 200, json: {
+    accessToken: 'browser-test-token', expiresIn: 600, user: { id: 'browser-test-user', email: 'alex@example.test', roles: ['User'] },
+  } }));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Админка', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Панель администратора', exact: true })).toHaveCount(0);
+  await page.goto('/#/admin');
+  await expect(page.getByRole('heading', { name: 'Доступ ограничен', exact: true })).toBeVisible();
 });

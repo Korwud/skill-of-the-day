@@ -15,6 +15,8 @@ import { useMarketData, MarketDataState, marketDate } from "../components/Market
 import { useCatalog } from "../components/CatalogProvider";
 import { authDestination, authPath, skillPath } from "../navigation";
 import RegionPicker from "../RegionPicker";
+import useMarketFilters from "../components/useMarketFilters";
+import { defaultMarketFilters } from "../market-filters";
 
 function MarketCard({ direction, level }) {
   const state = useMarketData({ direction, level });
@@ -122,13 +124,11 @@ export function Landing() {
 export function Market() {
   const { catalog } = useCatalog();
   const codes = new Map(catalog.skills.map(skill => [skill.name, skill.code]));
-  const [direction, setDirection] = useState("analyst"),
-    [level, setLevel] = useState("all"), [region, setRegion] = useState("all"),
-    [type, setType] = useState("all"), [query, setQuery] = useState("");
+  const [{ direction, level, region, type, query }, changeFilters] = useMarketFilters();
   const state = useMarketData({ direction, level, region, type, query });
   const { data } = state;
   const keySkillsOnly = ["hh-key-skills-v1", "hh-key-skills-auto-v2"].includes(data?.classifierVersion);
-  useEffect(() => { if (keySkillsOnly && type !== "all") setType("all"); }, [keySkillsOnly, type]);
+  useEffect(() => { if (keySkillsOnly && type !== "all") changeFilters({ type: "all" }); }, [keySkillsOnly, type]);
   return <section className="container page">
     <h1>Какие навыки нужны работодателям</h1>
     {data && <div className="market-summary">
@@ -137,21 +137,25 @@ export function Market() {
     </div>}
     <div className="market-filters">
       <label>Направление<select aria-label="Направление" value={direction} onChange={event => {
-        setDirection(event.target.value); setRegion("all");
+        changeFilters({ direction: event.target.value, region: "all" });
       }}>{Object.entries(directions).map(([key, value]) => <option value={key} key={key}>{value.name}</option>)}</select></label>
-      <RegionPicker single selected={region === "all" ? [] : [region]} onChange={values => setRegion(values[0] || "all")} />
-      <LevelSelect value={level} onChange={setLevel} />
+      <RegionPicker single selected={region === "all" ? [] : [region]} onChange={values => changeFilters({ region: values[0] || "all" })} />
+      <LevelSelect value={level} onChange={level => changeFilters({ level })} />
       {!keySkillsOnly && <label><span><Term name={type === "all" ? "classification" : type}>Тип требования</Term></span>
-        <select aria-label="Тип требования" value={type} onChange={event => setType(event.target.value)}>
+        <select aria-label="Тип требования" value={type} onChange={event => changeFilters({ type: event.target.value })}>
           <option value="all">Все типы требований</option>
           {Object.entries(requirementTypes).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
         </select>
       </label>}
     </div>
+    <div className="market-filter-actions">
+      <p className="small muted">Фильтры сохранены в адресе страницы — ссылку можно скопировать и отправить.</p>
+      <button type="button" className="button secondary compact" onClick={() => changeFilters(defaultMarketFilters)}>Сбросить фильтры статистики</button>
+    </div>
     <RequirementLegend keySkillsOnly={keySkillsOnly} />
     <section className="panel ranking">
       <h2>Рейтинг навыков выбранного среза</h2>
-      <input type="search" aria-label="Поиск навыка" placeholder="Найти навык…" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} />
+      <input type="search" aria-label="Поиск навыка" placeholder="Найти навык…" maxLength={120} value={query} onChange={event => changeFilters({ query: event.target.value })} />
       <MarketDataState {...state} />
       {data && <div className="ranking-list">
         {data.ranking.map(item => <article className="ranking-row" key={item.skill}>

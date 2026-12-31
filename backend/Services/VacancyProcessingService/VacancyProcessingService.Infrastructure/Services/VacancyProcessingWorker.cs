@@ -73,6 +73,18 @@ public class VacancyProcessingWorker(
                 // A prolonged outage stops this worker without a commit. Docker restarts it;
                 // Kafka redelivers the message. No empty classification replaces unavailable data.
             }
+
+            var aiOptions = scope.ServiceProvider.GetRequiredService<Configurations.AiSkillOptions>();
+            if (aiOptions.Enabled && processedMessage.Type == "vacancy" && processedMessage.KeySkills.Count == 0)
+            {
+                try
+                {
+                    var dictionary = await scope.ServiceProvider.GetRequiredService<ISkillCatalogSource>().GetAsync(stoppingToken);
+                    await scope.ServiceProvider.GetRequiredService<AiSkillPilot>().ReviewAsync(processedMessage, dictionary, stoppingToken);
+                }
+                catch (SkillCatalogUnavailableException)
+                { logger.LogWarning("AI skill pilot skipped: catalogue unavailable. Canonical classification already completed."); }
+            }
             
             await producer.PublishAsync(
                 processedMessage,

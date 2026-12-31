@@ -38,9 +38,11 @@ test.describe("Real RecommendationService through Gateway", () => {
       await page.getByRole("button", { name: "Войти", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Ваш roadmap", exact: true })).toBeVisible();
       await page.goto("/#/profile?tab=skills");
-      // The settings expose the entire catalogue exactly once, including all
-      // skills used by real plan steps and their vacancy evidence.
-      await expect(page.locator('.profile-skill-row input[type="checkbox"]')).toHaveCount(catalog.skills.length);
+      // Initial pages are bounded; search must still reach a real skill from
+      // the full catalogue, including skills outside the curated direction.
+      const rendered = await page.locator('.profile-skill-row input[type="checkbox"]').count();
+      expect(rendered).toBeGreaterThan(0);
+      expect(rendered).toBeLessThanOrEqual(Math.min(60, catalog.skills.length));
       const other = page.getByRole("group", { name: "Другие навыки справочника", exact: true });
       await other.getByRole("searchbox").fill(candidate.name);
       await other.getByLabel(candidate.name, { exact: true }).check();
@@ -61,7 +63,11 @@ test.describe("Real RecommendationService through Gateway", () => {
       expect(complete.covered).toBe(complete.total);
       expect(complete.steps).toEqual([]);
       await page.reload();
-      await expect(page.locator('.profile-skill-row input:checked')).toHaveCount(requested.size);
+      // Only a page of selected skills is rendered; the server remains the
+      // authority for all saved choices, including those outside that page.
+      expect((await get("/api/profile/me")).skills.sort()).toEqual([...requested].sort());
+      await other.getByRole("searchbox").fill(candidate.name);
+      await expect(other.getByLabel(candidate.name, { exact: true })).toBeChecked();
       await page.getByLabel(candidate.name, { exact: true }).uncheck();
       await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
       await expect(page.getByRole("status")).toContainText("сохранены на сервере");
@@ -108,7 +114,7 @@ test.describe("Real RecommendationService through Gateway", () => {
         await expect(page.locator('.scope-line')).toContainText(new Date(data.snapshotDate).toLocaleDateString('ru-RU', { timeZone: 'UTC' }));
         await expect(page.getByText('Рекомендации рассчитаны по демонстрационному срезу вакансий.', { exact: false })).toHaveCount(0);
         await page.getByRole('tab', { name: 'Таблица', exact: true }).click();
-        await expect(page.locator('.plan-table-row')).toHaveCount(data.steps.length);
+        await expect(page.locator('.plan-table-row')).toHaveCount(data.basicSkills.length + data.steps.reduce((count, step) => count + step.skills.length, 0));
         await page.getByRole('tab', { name: 'Граф', exact: true }).click();
         const metric = data.steps.flatMap(step => step.metrics).find(item => item.gain > 0);
         if (requireCollectedData) expect(metric).toBeDefined();
@@ -116,6 +122,8 @@ test.describe("Real RecommendationService through Gateway", () => {
           await page.getByRole('button', { name: metric.skill, exact: true }).click();
           const dialog = page.getByRole('dialog', { name: 'Навык в вашем плане' });
           await expect(dialog).toBeVisible();
+          while (await dialog.getByRole('button', { name: /^Показать ещё вакансии/ }).count())
+            await dialog.getByRole('button', { name: /^Показать ещё вакансии/ }).click();
           await expect(dialog.locator('.vacancy-example')).toHaveCount(metric.gain);
           const jobs = data.jobs.filter(job => metric.basisIds.includes(job.id));
           expect(jobs).toHaveLength(metric.gain);

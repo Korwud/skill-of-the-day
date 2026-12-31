@@ -1,0 +1,94 @@
+# Use together with compose.yaml and an explicit --env-file .env.preprod.
+# Requires Docker Compose 2.24.4+ for !override / !reset.
+name: ${PREPROD_PROJECT_NAME:-skill-day-preprod}
+
+x-logging: &preprod-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-db-credentials: &db-credentials
+  Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env.preprod}
+
+services:
+  frontend:
+    ports: !override
+      - "${FRONTEND_HOST:-0.0.0.0}:${FRONTEND_PORT:-8080}:8080"
+    logging: *preprod-logging
+
+  api-gateway:
+    logging: *preprod-logging
+
+  auth-service:
+    environment:
+      <<: *db-credentials
+      Auth__PublicOrigin: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env.preprod}
+      Auth__AllowedOrigins__0: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env.preprod}
+      Auth__RequireConfirmedEmail: "false"
+      ProfileCleanup__Key: ${PROFILE_SERVICE_KEY:?Set PROFILE_SERVICE_KEY in .env.preprod}
+      # Preprod keeps local mail and Swagger; HTTP by IP is supported.
+      ASPNETCORE_ENVIRONMENT: Development
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__Security: None
+      Smtp__Username: ""
+      Smtp__Password: ""
+      Smtp__From: no-reply@skill-day.test
+    logging: *preprod-logging
+
+  profile-service:
+    environment:
+      <<: *db-credentials
+      Internal__Key: ${PROFILE_SERVICE_KEY:?Set PROFILE_SERVICE_KEY in .env.preprod}
+    logging: *preprod-logging
+
+  skill-service:
+    environment:
+      <<: *db-credentials
+    logging: *preprod-logging
+
+  recommendation-service:
+    logging: *preprod-logging
+
+  market-analytics-service:
+    environment:
+      <<: *db-credentials
+    ports: !reset []
+    logging: *preprod-logging
+
+  aspire-dashboard:
+    logging: *preprod-logging
+
+  auth-db:
+    environment:
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env.preprod}
+    logging: *preprod-logging
+
+  mailpit:
+    logging: *preprod-logging
+
+  kafka:
+    stop_grace_period: 60s
+    logging: *preprod-logging
+
+  kafka-init:
+    logging: *preprod-logging
+
+  vacancy-service:
+    environment:
+      <<: *db-credentials
+    ports: !reset []
+    logging: *preprod-logging
+
+  vacancy-processing-service:
+    stop_grace_period: 60s
+    logging: *preprod-logging
+
+  vacancy-collector-service:
+    environment:
+      <<: *db-credentials
+      Hh__Authorization: ${HH_AUTHORIZATION:?Set HH_AUTHORIZATION in .env.preprod}
+    ports: !reset []
+    stop_grace_period: 60s
+    logging: *preprod-logging

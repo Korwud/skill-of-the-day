@@ -78,6 +78,10 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     market.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
     const processing = services['vacancy-processing-service'];
     processing.environment.Skills__CacheSeconds = '0';
+    // Keep cloud calls and audit storage isolated from the developer's pilot.
+    processing.environment.AiSkills__Enabled = 'false';
+    processing.environment.AiSkills__ApiKey = '';
+    processing.volumes = [{ type: 'volume', source: 'test-ai-skill-reviews', target: '/var/lib/skill-day/ai-skills' }];
     const collector = services['vacancy-collector-service'];
     collector.environment.Hh__BaseUrl = `http://host.docker.internal:${hh.address().port}/`;
     collector.environment.Hh__Authorization = '';
@@ -91,7 +95,8 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
     collector.depends_on = { 'test-db': { condition: 'service_healthy' }, 'vacancy-service': { condition: 'service_healthy' }, 'kafka-init': { condition: 'service_completed_successfully' } };
     collector.extra_hosts = ['host.docker.internal:host-gateway'];
     collector.ports = [{ target: 8080, published: '0', host_ip: '127.0.0.1' }];
-    await writeFile(file, JSON.stringify({ services, volumes: { 'test-kafka-data': {} } }));
+    const volumes = { 'test-kafka-data': {}, 'test-ai-skill-reviews': {} };
+    await writeFile(file, JSON.stringify({ services, volumes }));
     created = true;
     await compose('up', '-d', '--build', '--wait', '--wait-timeout', '120');
     async function address(service) {
@@ -124,7 +129,7 @@ test('Collector -> Kafka -> classifier -> SkillService IDs -> atomic vacancy lin
       'pending skill IDs cannot be replaced with a completed snapshot');
     assert.equal(await sql('test-db', 'vacancy_pipeline_test', 'SELECT count(*) FROM vacancy.vacancies'), '0');
     skills.environment.Kafka__Enabled = 'true';
-    await writeFile(file, JSON.stringify({ services, volumes: { 'test-kafka-data': {} } }));
+    await writeFile(file, JSON.stringify({ services, volumes }));
     await compose('up', '-d', '--no-deps', '--wait', '--wait-timeout', '60', 'skill-service');
     async function snapshot(direction) {
       for (let attempt = 0; attempt < 200; attempt++) {

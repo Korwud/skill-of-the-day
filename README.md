@@ -35,7 +35,34 @@
 
 **Стадия:** разработка фронтенда, сервисов авторизации, профиля, навыков и рекомендаций, API Gateway.
 
+## Структура проекта
+
+```text
+skill-of-the-day/
+├── frontend/                 # React-интерфейс и Nginx
+├── api-gateway/              # API Gateway на ASP.NET Core + YARP
+├── backend/
+│   ├── Services/             # Бэкенд-сервисы и их тесты
+│   └── Shared/               # Общие библиотеки
+├── deploy/
+│   └── README.md             # Инструкция запуска препрода на сервере
+├── demo/                     # Подготовка и проверка демонстрационных сценариев
+├── observability/            # Инструкции и проверки Aspire
+├── delivery/                 # Материалы передачи и отчёт о готовности
+├── compose.yaml              # Основная конфигурация Docker Compose
+├── compose.preprod.yaml      # Дополнения для серверного препрода
+├── .env.example              # Шаблон локальных настроек
+├── .env.preprod.example      # Шаблон настроек препрода
+└── README.md
+```
+
+Инструкция размещения на сервере: [deploy/README.md](deploy/README.md).
+
 ## Документация
+
+Запуск тестового стенда на сервере с HTTP, Mailpit и Aspire описан в
+[deploy/README.md](deploy/README.md). Для него используются `compose.yaml`,
+`compose.preprod.yaml` и отдельный локальный `.env.preprod`.
 
 Фронтенд на React перенесён на последние согласованные макеты: лендинг, статистика, формы, интерактивный графический roadmap с табличным видом, профиль и админпанель. Он работает отдельным Docker-сервисом с Nginx. Все `/api/*` направляются через отдельный API Gateway на ASP.NET Core + YARP. Через него регистрация, вход и управление аккаунтом подключены к Auth Service, а направление, уровень, регионы и изученные навыки сохраняются в PostgreSQL через ProfileService. Личный roadmap, охват, слои и основания рассчитывает RecommendationService по завершённым срезам VacancyService. Лендинг, рейтинг навыков и тренды получают данные MarketAnalyticsService через Gateway. Интервал обновления срезов — пять дней.
 
@@ -60,6 +87,12 @@ Compose запускает 14 постоянных контейнеров и о�
 [Ссылка на папку с документацией](https://drive.google.com/drive/folders/1ob4_I4nt-1lzRAL3TFM3AjPwggl20P5e?usp=sharing)
 
 Личный план подключён к [RecommendationService](backend/Services/RecommendationService/README.md).
+
+Для вакансий с пустым `key_skills` подготовлен отключённый по умолчанию
+[облачный пилот GLM-4.7-Flash](backend/Services/VacancyProcessingService/tools/AiPilot/README.md).
+Проверка выборки: `node demo/ai-skills-pilot.mjs --dry-run`. Обращение к Z.ai
+требует локального `ZAI_API_KEY`; кандидаты сохраняются отдельно и не меняют
+статистику до оценки качества.
 Swagger: http://127.0.0.1:8080/api/recommendations/swagger/index.html.
 Профиль и навыки сохраняются в БД. Источник рекомендаций — VacancyService,
 без автоматической подмены на демонстрационные вакансии.
