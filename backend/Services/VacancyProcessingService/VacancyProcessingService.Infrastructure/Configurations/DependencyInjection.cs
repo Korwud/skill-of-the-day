@@ -14,6 +14,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddProcessingInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddAiSkillPilot(configuration);
         var address = configuration["Skills:Address"] ?? "http://skill-service:8080/";
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
             !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))

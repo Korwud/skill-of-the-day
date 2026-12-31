@@ -1,138 +1,237 @@
+import React from "react";
 import Term from "./Term";
-import React, { useEffect, useRef, useState } from "react";
 import SkillNode from "./SkillNode";
+import SkillLabels from "./SkillLabels";
+import PlanIcon from "./PlanIcon";
+import { percent, vacancyText } from "../data";
 
 export default function RoadmapGraph({
-  remaining,
-  steps,
+  sequence,
   profile,
   jobs,
-  metrics,
   open,
+  toggle,
   processing,
+  visibleCount,
+  showMore,
+  basicSkills,
+  requested,
+  nextNumber,
+  filtered,
 }) {
-  const map = useRef(null),
-    [columns, setColumns] = useState(3);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setColumns(entry.contentRect.width < 560 ? 2 : 3),
-    );
-    observer.observe(map.current);
-    return () => observer.disconnect();
-  }, []);
-  const cell = (index) => {
-    const row = Math.floor(index / columns);
-    return {
-      row,
-      col: row % 2 ? columns - 1 - (index % columns) : index % columns,
-    };
-  };
+  const next = sequence.findIndex(
+    (step) =>
+      step.number === nextNumber &&
+      (step.visibleSkills || step.skills).some(
+        (skill) => !profile.skills.includes(skill),
+      ),
+  );
   return (
-    <section className="panel graph-plan" aria-label="Графический roadmap">
-      <h2><Term name="roadmap">Графический roadmap</Term></h2>
-      <p className="small graph-caption">
-        <Term name="basic" /> сверху; <Term name="specialized">специализированные</Term> — по убыванию <Term name="contribution">вклада навыка</Term>.
-      </p>
-      <section className="graph-basics" aria-label="Базовые навыки плана">
-        <h3><Term name="basic" /> · пока не изучены</h3>
-        {remaining.length ? (
-          <div className="graph-basic-nodes">
-            {remaining.map((skill) => (
-              <SkillNode
-                key={skill}
-                skill={skill}
-                metric={metrics.find(item => item.skill === skill)}
-                jobs={jobs}
-                profile={profile}
-                open={open}
-                disabled={processing}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="small">Все <Term name="basic">базовые навыки</Term> изучены ✓</p>
-        )}
-      </section>
-      {remaining.length > 0 && steps.length > 0 && (
-        <div className="compact-base-arrow" aria-hidden="true">
-          ↓
-        </div>
-      )}
-      <div
-        ref={map}
-        className="compact-map"
-        role="group"
-        aria-label={
-          "План: " + steps.flatMap((step) => step.skills).length + " навыков"
-        }
-      >
-        <div
-          className="roadmap-steps compact-roadmap"
-          style={{
-            gridTemplateColumns: Array(columns)
-              .fill("minmax(0, 1fr)")
-              .join(" 24px "),
-            gridTemplateRows: Array(
-              Math.max(1, Math.ceil(steps.length / columns)),
-            )
-              .fill("auto")
-              .join(" 32px "),
-          }}
-        >
-          {steps.map((step, index) => {
-            const { row, col } = cell(index),
-              next = steps[index + 1] ? cell(index + 1) : null;
-            return (
-              <React.Fragment key={step.skills.join("+")}>
-                <div
-                  className="roadmap-step"
-                  role="group"
-                  aria-label={"Шаг " + (index + 1)}
-                  style={{ gridRow: row * 2 + 1, gridColumn: col * 2 + 1 }}
-                >
-                  <span className="roadmap-step-number">Шаг {index + 1}</span>
-                  {step.skills.map((skill) => (
-                    <SkillNode
-                      key={skill}
-                      skill={skill}
-                      metric={step.metrics.find(item => item.skill === skill)}
-                      step={step}
-                      profile={profile}
-                      jobs={jobs}
-                      open={open}
-                      disabled={processing}
-                    />
-                  ))}
-                </div>
-                {next && (
-                  <span
-                    className={`map-connector${next.row === row ? " map-connector-horizontal" : ""}`}
-                    aria-hidden="true"
-                    style={{
-                      gridRow: next.row === row ? row * 2 + 1 : row * 2 + 2,
-                      gridColumn:
-                        next.row === row
-                          ? Math.min(col, next.col) * 2 + 2
-                          : col * 2 + 1,
-                    }}
-                  >
-                    {next.row !== row ? "↓" : next.col > col ? "→" : "←"}
-                  </span>
+    <section
+      className="graph-plan journey-graph"
+      aria-label="Графический roadmap"
+    >
+      <h2 className="sr-only">Графический roadmap</h2>
+      <ol className="journey-track" aria-label="Последовательность изучения">
+        {sequence.slice(0, visibleCount).map((step, index) => (
+          <li
+            className={`roadmap-step journey-step${index === next ? " is-next" : ""}${step.completed ? " is-complete" : ""}`}
+            key={step.id}
+            aria-label={`Шаг ${step.number}${step.completed ? " — завершён" : ""}`}
+            data-kind={step.foundation ? "foundation" : "recommendation"}
+          >
+            <div className="journey-rail" aria-hidden="true">
+              <span className="journey-number">
+                {step.completed ? (
+                  <PlanIcon name="check" />
+                ) : (
+                  String(step.number).padStart(2, "0")
                 )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
-      {!steps.length && (
-        <p className="notice">
-          Дополнительных рекомендаций для выбранных вакансий нет. Можно изменить
-          слой или параметры среза.
-        </p>
+              </span>
+              {index < sequence.length - 1 && (
+                <span className="journey-line">
+                  <span>↓</span>
+                </span>
+              )}
+            </div>
+            <article className="journey-card">
+              <div className="journey-card-main">
+                <div className="journey-step-meta">
+                  <span className="roadmap-step-number">Шаг {step.number}</span>
+                  {step.completed ? (
+                    <span className="completed-step-label">✓ Завершён</span>
+                  ) : (
+                    index === next && (
+                      <span className="next-step-label">
+                        <span />
+                        Начните здесь
+                      </span>
+                    )
+                  )}
+                  {step.skills.length > 1 && !step.completed && (
+                    <span className="journey-bundle">
+                      {step.foundation
+                        ? "Основа направления"
+                        : "Изучайте вместе"}
+                    </span>
+                  )}
+                </div>
+                <div className="journey-skills">
+                  {(step.visibleSkills || step.skills).map((skill) => {
+                    const studied = profile.skills.includes(skill);
+                    return (
+                      <div
+                        className={`journey-skill-item${studied ? " is-studied" : ""}`}
+                        key={skill}
+                      >
+                        <div className="journey-skill-control">
+                          {studied ? (
+                            <button
+                              type="button"
+                              className="skill-node studied-skill-name"
+                              title={skill}
+                              disabled={processing}
+                              onClick={() => open(skill)}
+                            >
+                              {skill}
+                            </button>
+                          ) : (
+                            <SkillNode
+                              skill={skill}
+                              metric={step.metrics.find(
+                                (item) => item.skill === skill,
+                              )}
+                              step={step.context}
+                              profile={profile}
+                              jobs={jobs}
+                              open={open}
+                              disabled={processing}
+                            />
+                          )}
+                          <label className="journey-skill-done">
+                            <input
+                              type="checkbox"
+                              aria-label={`Изучен ${skill}`}
+                              checked={studied}
+                              disabled={processing}
+                              onChange={() => toggle(skill)}
+                            />
+                            <span className="sr-only">Отметить изученным</span>
+                          </label>
+                        </div>
+                        <SkillLabels
+                          basic={basicSkills.includes(skill)}
+                          requested={requested.has(skill)}
+                          studied={studied}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                {step.visibleSkills?.length < step.skills.length && (
+                  <p className="small muted">
+                    Показана часть шага. Прогноз учитывает все{" "}
+                    {step.skills.length} навыков шага, включая скрытые фильтром.
+                  </p>
+                )}
+                <p className="journey-card-caption">
+                  {step.completed
+                    ? "Навыки сохранены в ваших знаниях. Чтобы вернуть навык к изучению, снимите галочку."
+                    : step.visibleSkills?.every((skill) =>
+                          profile.skills.includes(skill),
+                        )
+                      ? "Показаны изученные навыки шага. Остальные навыки скрыты фильтром."
+                      : step.foundation
+                        ? "Основа для следующих шагов. Отметьте знакомое — навык останется здесь с галочкой."
+                        : step.skills.filter(
+                              (skill) => !profile.skills.includes(skill),
+                            ).length > 1
+                          ? "Эти навыки нужны в сочетании. Откройте любой, чтобы посмотреть вакансии."
+                          : step.gain > 0
+                            ? "Посмотрите вакансии, для которых пригодится этот навык."
+                            : "Этот шаг уменьшает число недостающих навыков."}
+                </p>
+              </div>
+              {step.completed ? (
+                <div className="journey-outcome completed-outcome">
+                  <PlanIcon name="check" width="28" height="28" />
+                  <strong>Шаг завершён</strong>
+                  <span>Учтён в текущем охвате</span>
+                </div>
+              ) : (
+                <div className="journey-outcome">
+                  <span className="outcome-label">
+                    <Term name="coverage">
+                      {step.visibleSkills?.length < step.skills.length
+                        ? "Охват после полного шага"
+                        : "Охват после шага"}
+                    </Term>
+                  </span>
+                  <strong>{percent(step.after, jobs.length)}</strong>
+                  <span>
+                    {step.after} из {vacancyText(jobs.length)}
+                  </span>
+                  <span
+                    className={`outcome-gain${step.gain ? " has-gain" : ""}`}
+                  >
+                    {step.gain ? (
+                      <>
+                        <PlanIcon name="arrow" /> +{vacancyText(step.gain)}
+                      </>
+                    ) : (
+                      "Шаг к следующей цели"
+                    )}
+                  </span>
+                </div>
+              )}
+            </article>
+          </li>
+        ))}
+      </ol>
+      {visibleCount < sequence.length ? (
+        <button
+          className="journey-more"
+          onClick={showMore}
+          disabled={processing}
+        >
+          Показать ещё {Math.min(8, sequence.length - visibleCount)} шагов{" "}
+          <span>Осталось {sequence.length - visibleCount}</span>
+          <span aria-hidden="true">↓</span>
+        </button>
+      ) : (
+        sequence.length > 0 &&
+        !filtered && (
+          <div className="journey-finish">
+            <span>
+              <PlanIcon name="check" />
+            </span>
+            <div>
+              <strong>
+                {next < 0 ? "Маршрут пройден" : "Маршрут построен"}
+              </strong>
+              <p>
+                {next < 0
+                  ? "Все навыки этого маршрута отмечены изученными."
+                  : "Отмечайте изученное — ваш прогресс останется на виду."}
+              </p>
+            </div>
+          </div>
+        )
       )}
-      <p className="small roadmap-explanation">
-        Наведите на навык или перейдите к нему клавиатурой, чтобы увидеть <Term name="contribution">вклад навыка</Term>,
-        {" "}<Term name="gain">прирост охвата</Term> и <Term name="basis">вакансии-основания</Term>. На телефоне нажмите на узел.
+      {!sequence.length && (
+        <div className="journey-empty">
+          <PlanIcon name="check" width="32" height="32" />
+          <h3>Для этих вакансий всё изучено</h3>
+          <p>Можно посмотреть другой уровень или изменить регионы в профиле.</p>
+        </div>
+      )}
+      <p className="journey-footnote">
+        Галочка сохраняет навык как изученный; её всегда можно снять. Нажмите на
+        название неизученного навыка, чтобы увидеть{" "}
+        <Term name="contribution">вклад</Term>,{" "}
+        <Term name="gain">прирост охвата</Term> и{" "}
+        <Term name="basis">вакансии-основания</Term>. Каждый следующий шаг
+        учитывает предыдущие.
       </p>
     </section>
   );

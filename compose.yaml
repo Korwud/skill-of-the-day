@@ -301,6 +301,12 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Kafka__BootstrapServers: kafka:9092
       Skills__Address: http://skill-service:8080/
+      AiSkills__Enabled: ${AI_SKILLS_ENABLED:-false}
+      AiSkills__ApiKey: ${ZAI_API_KEY:-}
+      AiSkills__MaxDailyCalls: ${AI_SKILLS_MAX_DAILY_CALLS:-50}
+      AiSkills__CacheDirectory: /var/lib/skill-day/ai-skills
+    volumes:
+      - ai-skill-reviews:/var/lib/skill-day/ai-skills
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -342,3 +348,4 @@ volumes:
   auth-data:
   auth-keys:
   vacancy-kafka-data:
+  ai-skill-reviews:

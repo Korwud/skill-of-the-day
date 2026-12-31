@@ -69,7 +69,7 @@ export default function ServerProfile({ user, route, hash }) {
     {saving && <p role="status" className="container small">Сохраняем настройки…</p>}
     <fieldset className="server-profile-content" disabled={saving} aria-label="Персональные настройки" aria-busy={saving}>
       {route === "plan" ? <ServerRoadmap profile={{ ...profile, email: user.email }} focusSkill={profile.direction === intent?.direction ? intent.skill : null} update={update} reloadProfile={load} />
-        : <Profile profile={{ ...profile, email: user.email }} intent={intent} update={update} onDelete={() => { try { localStorage.removeItem(legacyKey); } catch {} }} />}
+        : <Profile profile={{ ...profile, email: user.email }} intent={intent} update={update} saving={saving} onDelete={() => { try { localStorage.removeItem(legacyKey); } catch {} }} />}
     </fieldset>
   </>;
 }

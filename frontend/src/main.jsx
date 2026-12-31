@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { UPDATE_INTERVAL_DAYS } from "./data";
 import { Link } from "./components/UI";
@@ -12,9 +12,7 @@ import "./styles.css";
 import RegionCatalogProvider from "./components/RegionCatalogProvider";
 
 function routeFromLocation(hash) {
-  return hash.startsWith("#/")
-    ? hash.slice(2).split("?")[0]
-    : "";
+  return hash.startsWith("#/") ? hash.slice(2).split("?")[0] : "";
 }
 function UserPages({ route, hash }) {
   const { user } = useAuth();
@@ -27,6 +25,26 @@ function App() {
     [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState("");
   const route = routeFromLocation(hash);
+  const menuButton = useRef(null),
+    header = useRef(null);
+  useEffect(() => {
+    if (!menu) return;
+    const dismiss = (event) => {
+      if (event.key === "Escape") {
+        setMenu(false);
+        menuButton.current?.focus();
+      }
+    };
+    const outside = (event) => {
+      if (!header.current?.contains(event.target)) setMenu(false);
+    };
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [menu]);
   useEffect(() => {
     const change = () => {
       if (location.hash === "#main") return;
@@ -67,13 +85,14 @@ function App() {
       <a className="skip" href="#main">
         К содержимому
       </a>
-      <header className="header">
+      <header className="header" ref={header}>
         <div className="container header-inner">
           <Link to="" className="brand">
             навык дня.
           </Link>
           <button
             className="button menu-toggle"
+            ref={menuButton}
             aria-expanded={menu}
             aria-controls="navigation"
             onClick={() => setMenu(!menu)}
@@ -103,6 +122,14 @@ function App() {
             >
               Настройки
             </Link>
+            {user?.roles.includes("Admin") && (
+              <Link
+                to="admin"
+                aria-current={route === "admin" ? "page" : undefined}
+              >
+                Админка
+              </Link>
+            )}
             {user ? (
               <button className="button" onClick={signOut}>
                 Выйти
@@ -176,6 +203,10 @@ function App() {
 }
 createRoot(document.getElementById("root")).render(
   <AuthProvider>
-    <CatalogProvider><RegionCatalogProvider><App /></RegionCatalogProvider></CatalogProvider>
+    <CatalogProvider>
+      <RegionCatalogProvider>
+        <App />
+      </RegionCatalogProvider>
+    </CatalogProvider>
   </AuthProvider>,
 );

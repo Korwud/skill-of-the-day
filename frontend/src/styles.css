@@ -2604,3 +2604,59 @@ input[type="checkbox"] {
 .vacancy-flag-fields { display: grid; gap: 16px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .vacancy-flag-fields .checkbox-row { align-items: start; }
 .selected-skill-row { background: #edf2ff; outline: 2px solid #2f54eb; outline-offset: -2px; padding-inline: 12px; border-radius: 10px; }
+.profile-skill-selection {
+  margin-block: 16px;
+  padding: 14px;
+  border: 1px solid #c9e6d6;
+  border-radius: 12px;
+  background: #f1faf5;
+}
+.profile-skill-selection h3,
+.profile-skill-available h3 { margin: 12px 0; font-size: 14px; line-height: 1.5; }
+.profile-skill-selection h3 { color: #216743; margin-top: 0; }
+.profile-skill-selection .button,
+.profile-skill-available .button { margin-top: 8px; max-width: 100%; white-space: normal; }
+.profile-skill-row .checkbox-row { overflow-wrap: anywhere; }
+.market-filter-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block: 16px; }
+.market-filter-actions p { flex: 1 1 240px; margin: 0; }
+.profile-page { padding-bottom: 200px; }
+.profile-save-bar {
+  position: fixed;
+  z-index: 18;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(1120px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid #d5deef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 32px #17224520;
+}
+.profile-save-bar > div { min-width: 0; }
+.profile-save-bar strong { display: block; font-size: 14px; color: #172245; }
+.profile-save-bar p { font-size: 12px; line-height: 1.5; margin: 4px 0 0; color: #52617e; }
+.profile-save-bar [role="status"] { color: #216743; }
+.profile-save-bar .actions { flex-shrink: 0; flex-wrap: wrap; gap: 8px; }
+.profile-save-bar button:disabled { cursor: default; }
+.profile-save-bar[aria-busy="true"] button { cursor: wait; }
+.basis-search { margin-block: 16px; }
+.basis-search input { width: 100%; }
+.basis-search > p { margin-top: 8px; }
+.vacancy-examples > .button { margin-top: 12px; max-width: 100%; white-space: normal; }
+.vacancy-title > strong, .required-skills li > span { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .header-inner { gap: 16px; }
+  .nav { gap: 16px; }
+}
+@media (max-width: 767px) {
+  .profile-save-bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; bottom: 8px; width: calc(100% - 16px); }
+  .profile-save-bar .actions { justify-content: stretch; }
+  .profile-save-bar .button { flex: 1; padding-inline: 8px; font-size: 12px; }
+  .profile-save-bar strong { font-size: 13px; }
+  .profile-save-bar p { font-size: 11px; }
+}

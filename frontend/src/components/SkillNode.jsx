@@ -7,11 +7,7 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-  formatNumber,
-  percent,
-  vacancyText,
-} from "../data";
+import { formatNumber, percent, vacancyText } from "../data";
 import { TypeTag } from "./UI";
 
 export default function SkillNode({
@@ -63,10 +59,13 @@ export default function SkillNode({
       const gap = 8;
       const below = Math.max(0, innerHeight - r.bottom - gap * 2);
       const above = Math.max(0, r.top - gap * 2);
-      const naturalHeight = hint.current.scrollHeight + h.height - hint.current.clientHeight;
+      const naturalHeight =
+        hint.current.scrollHeight + h.height - hint.current.clientHeight;
       const useBelow = naturalHeight <= below || below >= above;
       const maxHeight = useBelow ? below : above;
-      const top = useBelow ? r.bottom + gap : r.top - Math.min(naturalHeight, maxHeight) - gap;
+      const top = useBelow
+        ? r.bottom + gap
+        : r.top - Math.min(naturalHeight, maxHeight) - gap;
       setPosition({
         left: Math.max(16, Math.min(r.left, innerWidth - h.width - 16)),
         top: Math.max(8, top),
@@ -105,6 +104,7 @@ export default function SkillNode({
         ref={button}
         type="button"
         className="skill-node"
+        title={skill}
         disabled={disabled}
         aria-describedby={visible ? id : undefined}
         onPointerDown={(event) => {
@@ -120,7 +120,7 @@ export default function SkillNode({
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) show();
         }}
-        onBlur={event => {
+        onBlur={(event) => {
           if (!hint.current?.contains(event.relatedTarget)) hide();
         }}
         onKeyDown={(event) => {
@@ -138,7 +138,7 @@ export default function SkillNode({
           } else details();
         }}
       >
-        {skill}
+        <span className="skill-name-text">{skill}</span>
       </button>
       {visible &&
         createPortal(
@@ -151,8 +151,12 @@ export default function SkillNode({
             onPointerEnter={show}
             onPointerLeave={hideSoon}
             onFocusCapture={show}
-            onBlurCapture={event => {
-              if (!hint.current?.contains(event.relatedTarget) && event.relatedTarget !== button.current) hide();
+            onBlurCapture={(event) => {
+              if (
+                !hint.current?.contains(event.relatedTarget) &&
+                event.relatedTarget !== button.current
+              )
+                hide();
             }}
           >
             <strong className="tooltip-skill-name">{skill}</strong>
@@ -165,10 +169,12 @@ export default function SkillNode({
               </strong>
             </p>
             <p>
-              <Term name="gain" />: <strong>+{formatNumber(info.points)} п.п.</strong>
+              <Term name="gain" />:{" "}
+              <strong>+{formatNumber(info.points)} п.п.</strong>
             </p>
             <p className="small">
-              <Term name="point">Процентные пункты</Term> — разница между процентами <Term name="coverage">охвата</Term>:{" "}
+              <Term name="point">Процентные пункты</Term> — разница между
+              процентами <Term name="coverage">охвата</Term>:{" "}
               {percent(info.before, jobs.length)} →{" "}
               {percent(info.after, jobs.length)}.
             </p>
@@ -179,8 +185,7 @@ export default function SkillNode({
               {step?.skills.length > 1 && (
                 <span>
                   Учтено изучение остальных навыков шага:{" "}
-                  {step.skills.filter((value) => value !== skill).join(", ")}
-                  .{" "}
+                  {step.skills.filter((value) => value !== skill).join(", ")}.{" "}
                 </span>
               )}
               {touchHintOpen
